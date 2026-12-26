@@ -5,10 +5,11 @@ COPY THESE INTO THE CHROME WEB STORE FORM
 Description:
 Ask about any part of a ChatGPT answer without losing your place.
 
-Highlight the text you do not understand, click Ask, and type your question. The reply appears in a small bubble right there, so your main chat stays clean and you do not have to scroll back.
+Highlight the text you do not understand, click Ask Side Window, and type your question. The reply appears in a small bubble right there, so your main chat stays clean and you do not have to scroll back.
 
 - Short, simple replies
 - Follow-up questions in the same bubble
+- A mark stays beside the text, so you can open the answer again later
 - Understands the chat you are reading
 - Light and dark mode
 - No extra account and no API key
@@ -32,7 +33,7 @@ Single purpose:
 Lets the user highlight text in a ChatGPT answer, ask a question about it, and read the reply in a bubble on the same page.
 
 Why "storage" is needed:
-Remembers which question chat belongs to which main chat, and briefly holds a question until it has been sent.
+Remembers which question chat belongs to which main chat and which text the user asked about, so the marks can be shown again. It also briefly holds a question until it has been sent.
 
 Why host access to chatgpt.com is needed:
 The extension works only on chatgpt.com. It reads the highlighted text and the open chat, sends the user's question through the ChatGPT page, and shows the reply in the bubble.
@@ -53,6 +54,6 @@ Regions: All
 === TEST INSTRUCTIONS TAB ===
 
 1. Log in to chatgpt.com with any account and open a chat that has an answer.
-2. Highlight some text in the answer and click the Ask button that appears.
+2. Highlight some text in the answer and click the Ask Side Window button that appears.
 3. Type a question and press Enter. The reply appears in the bubble.
 The question is sent in a separate chat, using a hidden chatgpt.com frame inside the same page.

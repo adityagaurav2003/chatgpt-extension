@@ -5,36 +5,44 @@ const CSS_TEXT = `
   :host { all: initial; }
   .layer { position: fixed; z-index: 2147483647; box-sizing: border-box; color: var(--fg);
     font: 14px/1.45 ui-sans-serif, system-ui, "Segoe UI", sans-serif;
-    --bg: #fff; --fg: #0d0d0d; --soft: #6b6b6b; --hover: #0000000f; --edge: #00000014; --solid: #0d0d0d; --on: #fff;
+    --bg: #fff; --fg: #0d0d0d; --soft: #6b6b6b; --hover: #0000000f; --edge: #00000014; --solid: #4f46e5; --on: #fff;
     --float: 0 0 0 1px var(--edge), 0 2px 6px #00000014, 0 12px 32px #00000029; }
-  .layer.dark { --bg: #2a2a2a; --fg: #f3f3f3; --soft: #a6a6a6; --hover: #ffffff1a; --edge: #ffffff1f; --solid: #fff; --on: #0d0d0d;
+  .layer.dark { --bg: #2a2a2a; --fg: #f3f3f3; --soft: #a6a6a6; --hover: #ffffff1a; --edge: #ffffff1f; --solid: #5b52ea; --on: #fff;
     --float: 0 0 0 1px var(--edge), 0 4px 10px #00000059, 0 20px 56px #000000a6; }
   svg { display: block; flex: none; width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+  .logo { stroke: none; }
   button { font: inherit; color: inherit; border: 0; padding: 0; cursor: pointer; }
   :focus-visible { outline: 2px solid var(--fg); outline-offset: 2px; }
 
-  .bubble { display: flex; align-items: center; gap: 7px; height: 36px; padding: 0 15px 0 12px; border-radius: 18px; font-weight: 600;
-    background: var(--bg); box-shadow: var(--float); animation: pop .16s cubic-bezier(.2, .9, .3, 1.2); transition: transform .15s; }
+  .bubble { display: flex; align-items: center; gap: 8px; height: 38px; padding: 0 16px 0 11px; border-radius: 19px; font-weight: 600; color: #fff;
+    background: linear-gradient(180deg, #5b52ea, #4338ca); box-shadow: inset 0 1px 0 #ffffff40, 0 0 0 1px #312e81, 0 4px 14px #4338ca73; animation: pop .16s cubic-bezier(.2, .9, .3, 1.2); transition: transform .15s; }
   .bubble:hover { transform: translateY(-2px); }
-  .bubble svg { width: 16px; height: 16px; }
+  .bubble svg { width: 20px; height: 20px; }
 
-  .box { display: flex; align-items: flex-end; gap: 8px; width: min(360px, calc(100vw - 16px)); padding: 8px 8px 8px 16px;
+  .pin { z-index: 2147483646; animation: pop .16s ease-out; }
+  .pin button { display: block; border-radius: 6px; background: none; transition: transform .15s; }
+  .pin button:hover { transform: scale(1.15); }
+  .pin svg { width: 22px; height: 22px; }
+
+  .box > .logo { width: 24px; height: 24px; margin-bottom: 6px; }
+  .box { display: flex; align-items: flex-end; gap: 10px; width: min(380px, calc(100vw - 16px)); padding: 8px 8px 8px 14px;
     background: var(--bg); border-radius: 26px; box-shadow: var(--float); animation: pop .18s cubic-bezier(.2, .9, .3, 1.1); }
   textarea { flex: 1; min-width: 0; field-sizing: content; min-height: 36px; max-height: 160px; box-sizing: border-box; resize: none;
     padding: 7px 0; border: 0; outline: 0; background: transparent; color: inherit; font-family: inherit; font-size: 15px; line-height: 22px; }
   textarea:focus-visible { outline: 0; }
-  .box:has(textarea:focus-visible) { box-shadow: 0 0 0 1.5px var(--soft), var(--float); }
+  .box:has(textarea:focus-visible) { box-shadow: 0 0 0 2px var(--solid), var(--float); }
   textarea::placeholder { color: var(--soft); opacity: 1; }
   .send { display: grid; place-items: center; width: 36px; height: 36px; border-radius: 50%; background: var(--solid); color: var(--on); transition: transform .15s; }
   .send:hover { transform: scale(1.06); }
 
   .answer { display: flex; flex-direction: column; overflow: hidden; width: min(400px, calc(100vw - 24px)); background: var(--bg);
     border-radius: 22px; box-shadow: var(--float); transform-origin: 50% 0; animation: open .22s cubic-bezier(.2, .8, .2, 1); }
-  .bar { display: flex; align-items: center; gap: 8px; flex: none; padding: 12px 8px 4px 18px; cursor: grab; touch-action: none; user-select: none; }
+  .bar { display: flex; align-items: center; gap: 8px; flex: none; padding: 12px 8px 6px 16px; cursor: grab; touch-action: none; user-select: none; }
   .dragging .bar { cursor: grabbing; }
+  .bar > .logo { width: 22px; height: 22px; }
   .bar button { display: grid; place-items: center; flex: none; width: 30px; height: 30px; border-radius: 50%; background: transparent; color: var(--soft); }
   .bar button:hover { background: var(--hover); color: var(--fg); }
-  .bar svg { width: 16px; height: 16px; }
+  .bar button svg { width: 16px; height: 16px; }
   .title { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 600; font-size: 15px; }
   .body { flex: 1 1 auto; min-height: 0; overflow: auto; overscroll-behavior: contain; padding: 4px 18px 12px; font-size: 15px; line-height: 1.6;
     overflow-wrap: anywhere; user-select: text; scrollbar-width: thin; outline-offset: -2px; }
@@ -75,7 +83,11 @@ const CSS_TEXT = `
 `;
 
 export const ICONS = {
-  chat: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 11.5a7.5 7.5 0 0 1-11 6.6L4.5 19.5l1.4-4.2A7.5 7.5 0 1 1 20 11.5Z"/></svg>',
+  // The same picture as the extension's icon: a highlighted line and a speech bubble.
+  logo: '<svg class="logo" viewBox="0 0 96 96" aria-hidden="true"><rect width="96" height="96" rx="22" fill="#4f46e5"/><rect x="12" y="14" width="56" height="14" rx="7" fill="#fde047"/><path fill="#fff" d="M34 38h38a12 12 0 0 1 12 12v16a12 12 0 0 1-12 12H54L40 90V78h-6a12 12 0 0 1-12-12V50a12 12 0 0 1 12-12Z"/></svg>',
+  /** Without the coloured square, for use on a coloured button. */
+  spark: '<svg class="logo" viewBox="8 8 80 84" aria-hidden="true"><rect x="12" y="14" width="56" height="14" rx="7" fill="#fde047"/><path fill="#fff" d="M34 38h38a12 12 0 0 1 12 12v16a12 12 0 0 1-12 12H54L40 90V78h-6a12 12 0 0 1-12-12V50a12 12 0 0 1 12-12Z"/></svg>',
+  bin: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13"/></svg>',
   up: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 19V5M6 11l6-6 6 6"/></svg>',
   close: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M18 6 6 18M6 6l12 12"/></svg>',
 };
@@ -131,8 +143,18 @@ export function watchForUpdate(): void {
 }
 
 export function drawHighlight(range: Range | null): void {
-  if (range) CSS.highlights?.set('side-window-asking', new Highlight(range));
-  else CSS.highlights?.delete('side-window-asking');
+  if (!range) { CSS.highlights?.delete('side-window-asking'); return; }
+  const highlight = new Highlight(range);
+  highlight.priority = 1; // above the saved marks
+  CSS.highlights?.set('side-window-asking', highlight);
+}
+
+let marked: Range[] = [];
+export function drawMarks(ranges: Range[]): void {
+  if (ranges.length === marked.length && ranges.every((range, i) => range === marked[i])) return;
+  marked = ranges;
+  if (ranges.length) CSS.highlights?.set('side-window-marks', new Highlight(...ranges));
+  else CSS.highlights?.delete('side-window-marks');
 }
 
 /** Puts a layer just below the end of the highlight, inside the window. Returns false if the highlight is out of view. */

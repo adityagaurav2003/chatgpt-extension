@@ -14,6 +14,7 @@ The developer does not receive any of it. The extension has no server, no analyt
 
 What is stored in your browser
 - The IDs of your chats, so that each chat can be matched with its question chat. They stay in your browser until you remove the extension.
+- The places you asked about: the text you highlighted, a few words around it, and your questions, so the marks can be shown again. Each stays until you remove its mark or the extension.
 - A question waiting to be sent, with its chat text. It is held in temporary browser memory and removed once it has been sent, or when you close the tab or the browser.
 ChatGPT's replies are shown on screen and are not stored by the extension.
 
@@ -23,7 +24,7 @@ What the extension does not do
 - It does not use your data for anything except answering your questions.
 
 How to delete your data
-Remove the extension to delete everything it stored. Chats it created stay in your ChatGPT account, where you can delete them.
+Open a mark and click the bin to delete that mark. Remove the extension to delete everything it stored. Chats it created stay in your ChatGPT account, where you can delete them.
 
 Limited Use
 The use of information received by this extension follows the Chrome Web Store User Data Policy, including the Limited Use requirements.

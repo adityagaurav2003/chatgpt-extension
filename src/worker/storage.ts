@@ -1,4 +1,4 @@
-import type { Doubt } from '../shared/types';
+import type { Doubt, Mark } from '../shared/types';
 
 // Changes run one at a time, so two of them cannot overwrite each other.
 let last: Promise<unknown> = Promise.resolve();
@@ -27,3 +27,19 @@ async function readLinks(): Promise<Record<string, string>> {
 export const getLink = (mainChatId: string) => inOrder(async () => (await readLinks())[mainChatId] ?? null);
 export const saveLink = (mainChatId: string, sideChatId: string) =>
   inOrder(async () => chrome.storage.local.set({ sideChats: { ...(await readLinks()), [mainChatId]: sideChatId } }));
+
+const marksKey = (mainChatId: string) => `marks:${mainChatId}`;
+async function readMarks(mainChatId: string): Promise<Mark[]> {
+  const key = marksKey(mainChatId);
+  return ((await chrome.storage.local.get(key))[key] as Mark[] | undefined) ?? [];
+}
+export const getMarks = (mainChatId: string) => inOrder(() => readMarks(mainChatId));
+export const saveMark = (mainChatId: string, mark: Mark) => inOrder(async () => {
+  const others = (await readMarks(mainChatId)).filter((m) => m.id !== mark.id);
+  await chrome.storage.local.set({ [marksKey(mainChatId)]: [...others, mark] });
+});
+export const dropMark = (mainChatId: string, id: string) => inOrder(async () => {
+  const others = (await readMarks(mainChatId)).filter((m) => m.id !== id);
+  if (others.length) await chrome.storage.local.set({ [marksKey(mainChatId)]: others });
+  else await chrome.storage.local.remove(marksKey(mainChatId));
+});

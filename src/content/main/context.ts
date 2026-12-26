@@ -1,3 +1,4 @@
+import { DOUBT_LABEL } from '../../shared/config';
 import type { Message } from '../../shared/types';
 
 export type PromptInput = {
@@ -17,7 +18,7 @@ const squash = (s: string) => s.replace(/\s+/g, '');
 
 function fill(chat: string, highlight: string, doubt: string): string {
   return [
-    `My doubt: ${doubt}`,
+    `${DOUBT_LABEL} ${doubt}`,
     `It is about this part of a ChatGPT answer I am reading:\n"${highlight}"`,
     ...(chat ? [`The chat, for background:\n\n${chat}`] : []),
     'Answer only my doubt from the first line, about the part I highlighted. Keep it short and simple.',

@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, it } from 'vitest';
 import { plainText } from '../src/shared/answer';
-import { answerAfter, chatIdOf, findQuestion, readChat, readSelection } from '../src/content/page';
+import { answerAfter, chatIdOf, findAnswers, findQuestion, readChat, readSelection } from '../src/content/page';
 
 const select = (start: string, end = start) => {
   const a = document.querySelector(start)!.firstChild!, z = document.querySelector(end)!.firstChild!;
@@ -95,5 +95,25 @@ describe('finding the answer in the side chat', () => {
   it('finds nothing before the answer starts', () => {
     document.body.innerHTML = `<main><div><div>${mine}</div></div>${composer}</main>`;
     expect(text()).toBe('');
+  });
+});
+
+describe('reading earlier answers', () => {
+  const starter = (doubt: string, quote: string) => `<p>My doubt: ${doubt}</p><p>It is about "${quote}"</p><p>Keep it short.</p>`;
+  const asked = [
+    { id: 'a', text: 'why?', at: 1, quote: 'redlight' }, { id: 'b', text: 'more', at: 2 },
+    { id: 'c', text: 'why?', at: 3, quote: 'bluelight' }, { id: 'd', text: 'more', at: 4 }, { id: 'gone', text: 'deleted', at: 5 }];
+  const chat: [string, string][] = [[starter('why?', 'red light'), 'A'], ['<p>more</p>', 'B'], ['<p>I typed this myself</p>', 'X'],
+    [starter('why?', 'blue light'), 'C'], ['<p>more</p>', 'D']];
+  const read = () => [...findAnswers(asked)].map(([id, nodes]) => `${id}:${plainText(nodes).trim()}`);
+
+  it('gives each question its own answer, even when the words repeat', () => {
+    document.body.innerHTML = `<main>${chat.map(([q, a]) =>
+      `<article><div data-message-author-role="user">${q}</div><button>Show more</button></article><article><div data-message-author-role="assistant"><p>${a}</p></div></article>`).join('')}</main>`;
+    expect(read()).toEqual(['a:A', 'b:B', 'c:C', 'd:D']);
+  });
+  it('works when every name is gone', () => {
+    document.body.innerHTML = `<main>${chat.filter(([, a]) => a !== 'X').map(([q, a]) => `<div><div>${q}</div></div><div><p>${a}</p></div>`).join('')}</main>`;
+    expect(read()).toEqual(['a:A', 'b:B', 'c:C', 'd:D']);
   });
 });

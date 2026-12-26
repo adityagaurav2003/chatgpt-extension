@@ -2,10 +2,11 @@
 // It is shown only when ChatGPT needs the user, for example to log in.
 import { FRAME_NAME } from '../../shared/config';
 import { onTabEvent, request } from '../../shared/messages';
-import type { Doubt, Progress } from '../../shared/types';
+import type { Doubt, Progress, Question } from '../../shared/types';
 import { chatIdOf } from '../page';
 import { ICONS, mount } from '../ui';
-import { closeAnswer } from './answerBubble';
+import { forgetUnfinished } from './answerBubble';
+import { nameChat, showMarks } from './marks';
 
 let mainChatId: string | null = null;
 let sideChatId: string | null = null;
@@ -31,7 +32,7 @@ export function startSideChat(): void {
     path = location.pathname;
     const id = chatIdOf(path);
     if (id === mainChatId) return;
-    if (!mainChatId && id && layer) { mainChatId = id; saveLink(); } // a new chat just got its ID
+    if (!mainChatId && id && layer) { mainChatId = id; saveLink(); nameChat(id); } // a new chat just got its ID
     else enterChat(id);
   }, 500);
 }
@@ -41,12 +42,13 @@ const saveLink = () => {
 };
 
 function enterChat(id: string | null): void {
-  closeAnswer();
+  forgetUnfinished();
   listeners.clear();
   layer?.remove();
   layer = null;
   mainChatId = id;
   sideChatId = null;
+  showMarks(id);
   setup = (async () => {
     await request('reset', {}); // drop doubts that were waiting for the old side chat
     const link = id ? await request('getLink', { mainChatId: id }) : null;
@@ -87,4 +89,24 @@ export async function ask(doubt: Doubt, onProgress: (progress: Progress) => void
   setTimeout(() => {
     if (!ready && listeners.has(doubt.id)) onProgress({ kind: 'problem', id: doubt.id, text: 'ChatGPT is not loading. Check your connection.' });
   }, 25_000);
+}
+
+/** Reads earlier answers from the side chat. `questions` are all questions asked there, `wanted` the IDs to read. */
+export async function readAgain(questions: Question[], wanted: string[], onProgress: (progress: Progress) => void): Promise<void> {
+  const fail = (text: string) => wanted.forEach((id) => onProgress({ kind: 'problem', id, text }));
+  try {
+    wanted.forEach((id) => listeners.set(id, onProgress));
+    await prepare();
+    if (!sideChatId) return fail('This answer could not be found in ChatGPT any more.');
+    const chat = mainChatId;
+    for (let waited = 0; !ready; waited += 100) {
+      if (chat !== mainChatId) return;
+      if (waited > 25_000) return fail('ChatGPT is not loading. Check your connection.');
+      await new Promise((resolve) => setTimeout(resolve, 100));
+    }
+    await request('read', { questions, wanted });
+  } catch (error) {
+    console.error('[Side Window]', error);
+    fail('The extension was updated. Reload this page and try again.');
+  }
 }

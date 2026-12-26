@@ -1,7 +1,5 @@
-import { FIRST_LIMITS, LATER_LIMITS } from '../../shared/config';
-import { type PageSelection, readChat } from '../page';
+import type { PageSelection } from '../page';
 import { drawHighlight, ICONS, keepFocus, mount, placeNear, setKeyHandler } from '../ui';
-import { buildPrompt } from './context';
 import { closeAnswer, openAnswer } from './answerBubble';
 
 export type AskBox = { move: () => void; close: () => void };
@@ -10,9 +8,9 @@ export function openAskBox(selected: PageSelection, onClose: () => void): AskBox
   closeAnswer();
   const layer = mount('box');
   layer.setAttribute('role', 'dialog');
-  layer.setAttribute('aria-label', 'Ask a doubt');
-  layer.innerHTML = `
-    <textarea rows="1" aria-label="Your doubt" placeholder="What is your doubt?"></textarea>
+  layer.setAttribute('aria-label', 'Ask Side Window');
+  layer.innerHTML = `${ICONS.logo}
+    <textarea rows="1" aria-label="Your doubt" placeholder="Ask Side Window…"></textarea>
     <button class="send" type="button" aria-label="Ask" title="Ask (Enter)">${ICONS.up}</button>`;
   const input = layer.querySelector('textarea')!;
   const button = layer.querySelector('button')!;
@@ -37,11 +35,7 @@ export function openAskBox(selected: PageSelection, onClose: () => void): AskBox
   const submit = () => {
     const question = input.value.trim() || 'Explain this simply.';
     close();
-    const makeDoubt = (doubt: string) => {
-      const about = { ...readChat(selected), highlight: selected.highlight, position: selected.position, doubt };
-      return { id: crypto.randomUUID(), first: buildPrompt(about, FIRST_LIMITS), later: buildPrompt(about, LATER_LIMITS) };
-    };
-    openAnswer(makeDoubt, question, selected.range);
+    openAnswer(selected, question);
   };
 
   setKeyHandler((event) => {

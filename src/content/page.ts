@@ -1,7 +1,8 @@
 // The only file that finds things on the ChatGPT page. Selectors come from selectors.json.
 import bundled from '../../selectors.json';
 import { type AnswerNode, plainText, readNodes, SKIP } from '../shared/answer';
-import type { Message, Selectors } from '../shared/types';
+import { DOUBT_LABEL } from '../shared/config';
+import type { Message, Question, Selectors } from '../shared/types';
 
 const selectors: Selectors = bundled;
 
@@ -36,13 +37,22 @@ function answerAround(node: Node): HTMLElement | null {
   return block;
 }
 
+/** The elements that hold answers, or the whole main area if ChatGPT changed. */
+export function answerBlocks(): Element[] {
+  const known = messagesOf(selectors.assistantMessage);
+  return known.length ? known : [...document.querySelectorAll('main')];
+}
+
 export function readSelection(): PageSelection | null {
   const selection = getSelection();
   if (!selection?.rangeCount || selection.isCollapsed) return null;
-  const range = selection.getRangeAt(0).cloneRange();
+  return selectionFrom(selection.getRangeAt(0), selection.toString());
+}
+
+export function selectionFrom(original: Range, highlight = original.toString()): PageSelection | null {
+  const range = original.cloneRange();
   const answer = answerAround(range.startContainer);
   if (!answer) return null;
-  let highlight = selection.toString();
   if (!answer.contains(range.endContainer)) {
     range.setEnd(answer, answer.childNodes.length);
     highlight = range.toString();
@@ -135,10 +145,53 @@ export function findQuestion(prompt: string): HTMLElement | null {
   return found?.closest<HTMLElement>(selectors.turn.join(',')) ?? found; // the end is cut off
 }
 
-/** What ChatGPT has written after the given message so far. */
-export function answerAfter(question: HTMLElement): AnswerNode[] {
-  const following = (list: string[]) => messagesOf(list)
-    .filter((el) => question.compareDocumentPosition(el) & Node.DOCUMENT_POSITION_FOLLOWING);
+/** The answers to earlier questions, by question ID. `questions` must be in the order they were asked. */
+export function findAnswers(questions: Question[]): Map<string, AnswerNode[]> {
+  const known = userMessages();
+  const messages = known.length ? known : questionsByText(questions);
+  const answers = new Map<string, AnswerNode[]>();
+  let next = 0;
+  for (const { id, text, quote } of questions) {
+    const words = squash(quote ? DOUBT_LABEL + text : text);
+    const at = messages.findIndex((el, i) => {
+      if (i < next) return false;
+      const shown = squash(el.textContent ?? '');
+      if (!shown.includes(words.slice(0, 150))) return false;
+      // A follow-up is nothing but its own words, apart from a label or button of the page.
+      return quote ? shown.includes(quote) : shown.length - words.length < 40;
+    });
+    if (at === -1) continue;
+    next = at + 1;
+    answers.set(id, answerAfter(messages[at]!, messages[next]));
+  }
+  return answers;
+}
+
+/** Finds our questions by their words, for when the known names do not work. */
+function questionsByText(questions: Question[]): HTMLElement[] {
+  const found = new Set<HTMLElement>();
+  const walker = document.createTreeWalker(document.querySelector('main') ?? document.body, NodeFilter.SHOW_TEXT);
+  while (walker.nextNode()) {
+    const text = squash(walker.currentNode.textContent ?? '');
+    const parent = walker.currentNode.parentElement;
+    if (!text || !parent || parent.closest(OUTSIDE)) continue;
+    if (questions.some((q) => !q.quote && text === squash(q.text))) found.add(parent);
+    const doubts = questions.filter((q) => q.quote && text.startsWith(squash(DOUBT_LABEL + (q.text.split('\n')[0] ?? '')).slice(0, 30)));
+    if (!doubts.length) continue;
+    // Grow from the first line until the highlighted text is included too.
+    let el: HTMLElement | null = parent;
+    const whole = (e: HTMLElement) => doubts.some((q) => squash(e.textContent ?? '').includes(q.quote!));
+    while (el && el.localName !== 'main' && !whole(el)) el = el.parentElement;
+    found.add(el && el.localName !== 'main' ? el : parent);
+  }
+  return [...found];
+}
+
+/** What ChatGPT has written after the given message so far, up to the message `until`. */
+export function answerAfter(question: HTMLElement, until?: HTMLElement): AnswerNode[] {
+  const following = (list: string[]) => messagesOf(list).filter((el) =>
+    question.compareDocumentPosition(el) & Node.DOCUMENT_POSITION_FOLLOWING
+    && (!until || (until.compareDocumentPosition(el) & Node.DOCUMENT_POSITION_PRECEDING && !el.contains(until))));
   const read = (els: Element[]) => {
     const nodes = els
       .filter((el) => !el.matches(`${OUTSIDE}, ${SKIP}`) && !el.querySelector(EDITABLE))
@@ -152,7 +205,7 @@ export function answerAfter(question: HTMLElement): AnswerNode[] {
   // Last resort: the nearest text that comes after the question.
   for (let el: Element | null = question; el && el.localName !== 'main' && el !== document.body; el = el.parentElement) {
     const after: Element[] = [];
-    for (let next = el.nextElementSibling; next; next = next.nextElementSibling) after.push(next);
+    for (let next = el.nextElementSibling; next && !(until && next.contains(until)); next = next.nextElementSibling) after.push(next);
     const nodes = read(after);
     if (nodes) return nodes;
   }
