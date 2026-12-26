@@ -3,13 +3,11 @@ import { type PageSelection, readChat } from '../page';
 import { drawHighlight, ICONS, keepFocus, mount, placeNear, setKeyHandler } from '../ui';
 import { buildPrompt } from './context';
 import { closeAnswer, openAnswer } from './answerBubble';
-import { prepare } from './sideFrame';
 
 export type AskBox = { move: () => void; close: () => void };
 
 export function openAskBox(selected: PageSelection, onClose: () => void): AskBox {
   closeAnswer();
-  prepare().catch((error) => console.error('[Side Window]', error));
   const layer = mount('box');
   layer.setAttribute('role', 'dialog');
   layer.setAttribute('aria-label', 'Ask a doubt');

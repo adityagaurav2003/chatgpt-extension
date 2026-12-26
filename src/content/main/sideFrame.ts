@@ -54,7 +54,7 @@ function enterChat(id: string | null): void {
   })().catch((error) => console.error('[Side Window]', error));
 }
 
-/** Loads the hidden side chat. Called when the user starts typing, so it is ready sooner. */
+/** Loads the hidden side chat. Called when text is highlighted, so it is ready sooner. */
 export async function prepare(): Promise<void> {
   const chat = mainChatId;
   await setup;

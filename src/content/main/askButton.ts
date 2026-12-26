@@ -1,6 +1,7 @@
 import { type PageSelection, readSelection } from '../page';
 import { ICONS, isOurs, mount, placeNear } from '../ui';
 import { type AskBox, openAskBox } from './askBox';
+import { prepare } from './sideFrame';
 
 export function startAskButton(): void {
   let bubble: HTMLElement | null = null;
@@ -17,6 +18,8 @@ export function startAskButton(): void {
     const selected = readSelection();
     if (!selected) return;
     current = selected;
+    // Load the side chat already now, so it is ready by the time the doubt is typed.
+    prepare().catch((error) => console.error('[Side Window]', error));
     bubble = mount('');
     const button = document.createElement('button');
     button.type = 'button';
