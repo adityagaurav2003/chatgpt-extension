@@ -42,10 +42,10 @@ Ask a follow-up in the same bubble if you need to.
 
 You need Chrome on a computer.
 
-1. Download the zip from the **Releases** page and unzip it.
+1. On this page, click the green **Code** button, then **Download ZIP**. Unzip it.
 2. Open `chrome://extensions`.
 3. Turn on **Developer mode** (top right).
-4. Click **Load unpacked** and choose the unzipped folder.
+4. Click **Load unpacked** and choose the **dist** folder inside the unzipped folder.
 5. Open [chatgpt.com](https://chatgpt.com), log in and reload the page.
 
 ![Side Window installed in Chrome](share/photos/0-install-page.png)
@@ -69,6 +69,7 @@ browser. The extension never reads your password.
 
 ## Not working?
 
+- **"Manifest file is missing"?** You chose the outer folder. Choose the **dist** folder inside it.
 - **No button?** Reload ChatGPT and highlight text in an answer.
 - **"ChatGPT needs your attention"?** Click **Show ChatGPT** and log in.
 - **Anything else?** Reload the page and ask again.
