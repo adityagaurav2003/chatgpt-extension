@@ -1,6 +1,6 @@
 // The only file that finds things on the ChatGPT page. Selectors come from selectors.json.
 import bundled from '../../selectors.json';
-import { type AnswerNode, plainText, readNodes } from '../shared/answer';
+import { type AnswerNode, plainText, readNodes, SKIP } from '../shared/answer';
 import type { Message, Selectors } from '../shared/types';
 
 const selectors: Selectors = bundled;
@@ -108,6 +108,8 @@ export function readBox(box: HTMLElement): string {
 
 const messagesOf = (list: string[]) => [...document.querySelectorAll<HTMLElement>(list.join(','))];
 const squash = (s: string) => s.replace(/\s+/g, '');
+/** The label ChatGPT puts under a long message that it has folded. */
+const FOLD_LABEL = /^show (more|less)$/i;
 const OUTSIDE = `${EDITABLE}, form, nav, aside, header, footer`;
 
 export const userMessages = () => messagesOf(selectors.userMessage);
@@ -130,7 +132,7 @@ export function findQuestion(prompt: string): HTMLElement | null {
   for (let el = found; el && el.localName !== 'main' && el !== document.body; el = el.parentElement) {
     if (squash(el.textContent ?? '').includes(ending)) return el;
   }
-  return found;
+  return found?.closest<HTMLElement>(selectors.turn.join(',')) ?? found; // the end is cut off
 }
 
 /** What ChatGPT has written after the given message so far. */
@@ -138,8 +140,12 @@ export function answerAfter(question: HTMLElement): AnswerNode[] {
   const following = (list: string[]) => messagesOf(list)
     .filter((el) => question.compareDocumentPosition(el) & Node.DOCUMENT_POSITION_FOLLOWING);
   const read = (els: Element[]) => {
-    const nodes = els.filter((el) => !el.matches(OUTSIDE) && !el.querySelector(EDITABLE)).flatMap(readNodes);
-    return plainText(nodes).trim() ? nodes : null;
+    const nodes = els
+      .filter((el) => !el.matches(`${OUTSIDE}, ${SKIP}`) && !el.querySelector(EDITABLE))
+      .filter((el) => !els.some((other) => other !== el && other.contains(el))) // nested ones would be read twice
+      .flatMap(readNodes);
+    const text = plainText(nodes).trim();
+    return text && !FOLD_LABEL.test(text) ? nodes : null;
   };
   const known = read(following(selectors.assistantMessage)) ?? read(following(selectors.turn));
   if (known) return known;

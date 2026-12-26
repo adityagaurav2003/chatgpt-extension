@@ -73,6 +73,25 @@ describe('finding the answer in the side chat', () => {
     document.body.innerHTML = `<main><div><div><div>${mine}</div></div><div><p>old</p></div><div><div>${mine}</div></div><div><p>because</p></div></div>${composer}</main>`;
     expect(text()).toBe('because');
   });
+  // ChatGPT folds a long message and puts this button after it.
+  it.each(['<button>Show more</button>', '<div role="button">Show more</div>', '<div><button><span>Show more</span></button></div>', '<span>Show more</span>'])(
+    'does not take %s for the answer', (more) => {
+      const wait = `<main><div><div><div>${mine}</div>${more}</div></div>`;
+      document.body.innerHTML = `${wait}${composer}</main>`;
+      expect(text()).toBe('');
+      document.body.innerHTML = `${wait}<div><p>because</p></div>${composer}</main>`;
+      expect(text()).toBe('because');
+      document.body.innerHTML = `<main><div><div data-message-author-role="user">${mine}</div>${more}</div>${composer}</main>`;
+      expect(text()).toBe('');
+    });
+  it('does not take the rest of a cut-off question for the answer', () => {
+    document.body.innerHTML = `<main><article><p>My doubt: why?</p><p>It is about</p><button>Show more</button></article>${composer}</main>`;
+    expect(text()).toBe('');
+  });
+  it('reads an answer once when turns are nested', () => {
+    document.body.innerHTML = `<main><article>${mine}</article><article><div data-turn="assistant"><p>because</p></div></article>${composer}</main>`;
+    expect(text()).toBe('because');
+  });
   it('finds nothing before the answer starts', () => {
     document.body.innerHTML = `<main><div><div>${mine}</div></div>${composer}</main>`;
     expect(text()).toBe('');

@@ -6,7 +6,7 @@ const TEXT_TAGS = new Set(['p', 'br', 'hr', 'ul', 'ol', 'li', 'strong', 'b', 'em
   'blockquote', 'h1', 'h2', 'h3', 'h4', 'h5', 'h6', 'table', 'thead', 'tbody', 'tr', 'th', 'td', 'a']);
 const MATH_TAGS = new Set(['math', 'semantics', 'mrow', 'mi', 'mo', 'mn', 'ms', 'mtext', 'mspace', 'msup', 'msub', 'msubsup', 'mfrac',
   'msqrt', 'mroot', 'mover', 'munder', 'munderover', 'mtable', 'mtr', 'mtd', 'mstyle', 'mpadded', 'mphantom', 'menclose']);
-const SKIP = 'button, svg, style, script, noscript, annotation, input, textarea, img, video, audio, iframe, .sr-only, [aria-hidden="true"]';
+export const SKIP = 'button, [role="button"], svg, style, script, noscript, annotation, input, textarea, img, video, audio, iframe, .sr-only, [aria-hidden="true"]';
 const MATH_NS = 'http://www.w3.org/1998/Math/MathML';
 
 export function readNodes(parent: Element): AnswerNode[] {
