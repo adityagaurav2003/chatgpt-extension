@@ -1,0 +1,58 @@
+COPY THESE INTO THE CHROME WEB STORE FORM
+
+=== STORE LISTING TAB ===
+
+Description:
+Ask about any part of a ChatGPT answer without losing your place.
+
+Highlight the text you do not understand, click Ask, and type your question. The reply appears in a small bubble right there, so your main chat stays clean and you do not have to scroll back.
+
+- Short, simple replies
+- Follow-up questions in the same bubble
+- Understands the chat you are reading
+- Light and dark mode
+- No extra account and no API key
+
+Good to know:
+- Questions are sent automatically from your own ChatGPT account. They count towards your message limit and are kept in a separate chat in your chat list.
+- Your first question also sends the text of the open chat, so the reply fits what you are reading.
+- You need to be logged in to ChatGPT.
+
+This is an independent project. It is not made or endorsed by OpenAI.
+
+Category: Education
+Language: English
+Store icon: icon-128.png
+Screenshot: screenshot-1280x800.png
+Small promo tile: tile-440x280.png
+
+=== PRIVACY TAB ===
+
+Single purpose:
+Lets the user highlight text in a ChatGPT answer, ask a question about it, and read the reply in a bubble on the same page.
+
+Why "storage" is needed:
+Remembers which question chat belongs to which main chat, and briefly holds a question until it has been sent.
+
+Why host access to chatgpt.com is needed:
+The extension works only on chatgpt.com. It reads the highlighted text and the open chat, sends the user's question through the ChatGPT page, and shows the reply in the bubble.
+
+Remote code: No, I am not using remote code.
+
+Data usage: tick "Website content" and "Personal communications". Leave the rest empty.
+Then tick all three statements at the bottom.
+
+Privacy policy URL: the link to your page with the text from privacy-policy.txt
+
+=== DISTRIBUTION TAB ===
+
+Payments: Free
+Visibility: Unlisted (only people with the link can find it) or Public
+Regions: All
+
+=== TEST INSTRUCTIONS TAB ===
+
+1. Log in to chatgpt.com with any account and open a chat that has an answer.
+2. Highlight some text in the answer and click the Ask button that appears.
+3. Type a question and press Enter. The reply appears in the bubble.
+The question is sent in a separate chat, using a hidden chatgpt.com frame inside the same page.

@@ -1,0 +1,32 @@
+Privacy policy for Side Window for ChatGPT
+
+Last updated: 26 December 2026
+
+Side Window for ChatGPT is a browser extension that lets you highlight text in a ChatGPT answer, ask a question about it, and read the reply in a small bubble on the same page. It is an independent project and is not made or endorsed by OpenAI.
+
+What the extension reads
+The extension works only on chatgpt.com. When you ask a question, it reads the text you highlighted, the question you typed, and messages from the chat you have open. It then reads ChatGPT's reply so it can show it in the bubble.
+
+Where that text goes
+Your question, the highlighted text and the chat messages are sent to ChatGPT, through the chatgpt.com page and your own ChatGPT account, in a separate chat. The first question can include the whole chat, up to about 40,000 characters. Later questions normally include only nearby messages. OpenAI handles this text under its own privacy policy.
+
+The developer does not receive any of it. The extension has no server, no analytics, no advertising and no tracking.
+
+What is stored in your browser
+- The IDs of your chats, so that each chat can be matched with its question chat. They stay in your browser until you remove the extension.
+- A question waiting to be sent, with its chat text. It is held in temporary browser memory and removed once it has been sent, or when you close the tab or the browser.
+ChatGPT's replies are shown on screen and are not stored by the extension.
+
+What the extension does not do
+- It does not read your ChatGPT password, cookies or login tokens.
+- It does not sell your data or share it with anyone else.
+- It does not use your data for anything except answering your questions.
+
+How to delete your data
+Remove the extension to delete everything it stored. Chats it created stay in your ChatGPT account, where you can delete them.
+
+Limited Use
+The use of information received by this extension follows the Chrome Web Store User Data Policy, including the Limited Use requirements.
+
+Contact
+Use the contact email shown on the extension's Chrome Web Store page.
