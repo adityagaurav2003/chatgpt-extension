@@ -6,7 +6,7 @@
   "scripts": {
     "test": "vitest run",
     "typecheck": "tsc --noEmit",
-    "build": "vite build --mode content && vite build --mode worker"
+    "build": "vite build --mode content && vite build --mode worker && node scripts/package.mjs"
   },
   "devDependencies": {
     "@types/chrome": "^0.3.10",

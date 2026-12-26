@@ -1,0 +1,33 @@
+{
+  "manifest_version": 3,
+  "name": "Side Window for ChatGPT",
+  "version": "1.1.0",
+  "description": "Highlight part of a ChatGPT answer, ask a doubt, and read the reply in a small bubble without losing your place.",
+  "icons": {
+    "16": "dist/icons/16.png",
+    "48": "dist/icons/48.png",
+    "128": "dist/icons/128.png"
+  },
+  "minimum_chrome_version": "120",
+  "permissions": [
+    "storage"
+  ],
+  "background": {
+    "service_worker": "dist/worker.js"
+  },
+  "content_scripts": [
+    {
+      "matches": [
+        "https://chatgpt.com/*"
+      ],
+      "js": [
+        "dist/content.js"
+      ],
+      "css": [
+        "dist/content.css"
+      ],
+      "run_at": "document_start",
+      "all_frames": true
+    }
+  ]
+}
