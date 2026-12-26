@@ -1,0 +1,12 @@
+{
+  "manifest_version": 3,
+  "name": "ChatGPT Side Window",
+  "version": "0.5.3",
+  "description": "Highlight part of a ChatGPT answer and ask a doubt and read the reply in a small bubble.",
+  "minimum_chrome_version": "120",
+  "permissions": ["storage"],
+  "background": { "service_worker": "worker.js" },
+  "content_scripts": [
+    { "matches": ["https://chatgpt.com/*"], "js": ["content.js"], "css": ["content.css"], "run_at": "document_start", "all_frames": true }
+  ]
+}

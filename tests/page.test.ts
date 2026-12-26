@@ -1,0 +1,80 @@
+import { beforeEach, describe, expect, it } from 'vitest';
+import { plainText } from '../src/shared/answer';
+import { answerAfter, chatIdOf, findQuestion, readChat, readSelection } from '../src/content/page';
+
+const select = (start: string, end = start) => {
+  const a = document.querySelector(start)!.firstChild!, z = document.querySelector(end)!.firstChild!;
+  getSelection()!.setBaseAndExtent(a, 0, z, z.textContent!.length);
+};
+
+describe('readSelection', () => {
+  beforeEach(() => {
+    getSelection()?.removeAllRanges();
+    document.body.innerHTML = `<nav><p id="nav">old chat</p></nav><main>
+      <div data-message-author-role="user"><p id="mine">my question</p></div>
+      <div data-message-author-role="assistant"><p id="a1">first part</p><p id="a2">second part</p></div>
+      <div id="box" contenteditable="true"><p id="typed">typing</p></div></main>`;
+  });
+  it('accepts text in an answer', () => {
+    select('#a2');
+    expect(readSelection()).toMatchObject({ highlight: 'second part' });
+    expect(readSelection()!.answer).toContain('first part');
+  });
+  it.each(['#mine', '#nav', '#typed'])('rejects %s', (id) => {
+    select(id);
+    expect(readSelection()).toBeNull();
+  });
+  it('stops at the end of the answer', () => {
+    select('#a2', '#typed');
+    expect(readSelection()!.highlight).toBe('second part');
+  });
+  it('still works in the main area when the known selectors match nothing', () => {
+    document.querySelectorAll('[data-message-author-role]').forEach((e) => e.removeAttribute('data-message-author-role'));
+    select('#a1');
+    expect(readSelection()).toMatchObject({ highlight: 'first part' });
+    select('#nav');
+    expect(readSelection()).toBeNull();
+  });
+});
+
+describe('readChat and chatIdOf', () => {
+  it('reads messages in order and finds the highlighted one', () => {
+    document.body.innerHTML = `<main><div data-message-author-role="user">q1</div>
+      <div data-message-author-role="assistant"><p id="x">a1</p></div><div data-message-author-role="user">q2</div></main>`;
+    select('#x');
+    expect(readChat(readSelection()!)).toEqual({ index: 1, messages: [
+      { role: 'user', text: 'q1' }, { role: 'assistant', text: 'a1' }, { role: 'user', text: 'q2' }] });
+  });
+  it('accepts only lasting chat IDs', () => {
+    const id = '11111111-2222-3333-4444-555555555555';
+    expect(chatIdOf(`/c/${id}`)).toBe(id);
+    expect(chatIdOf(`/g/g-abc-name/c/${id}`)).toBe(id);
+    expect(chatIdOf(`/c/WEB:${id}`)).toBeNull();
+    expect(chatIdOf('/')).toBeNull();
+  });
+});
+
+describe('finding the answer in the side chat', () => {
+  const prompt = 'My doubt: why?\n\nIt is about "x"\n\nKeep it short and simple.';
+  const text = (p = prompt) => { const q = findQuestion(p); return q && plainText(answerAfter(q)).trim(); };
+  const composer = '<form><div contenteditable="true">My doubt: why?</div></form><footer>ChatGPT can make mistakes</footer>';
+  const mine = `<p>My doubt: why?</p><p>It is about "x"</p><p>Keep it short and simple.</p>`;
+
+  it('works with the known names, even with a hidden label first', () => {
+    document.body.innerHTML = `<main><div data-message-author-role="user"><b class="sr-only">You said:</b>${mine}</div>
+      <div data-message-author-role="assistant">because</div>${composer}</main>`;
+    expect(text()).toBe('because');
+  });
+  it('works by turns when message names are gone', () => {
+    document.body.innerHTML = `<main><article>${mine}<span>12:52</span></article><article><h6 class="sr-only">ChatGPT said:</h6><p>because</p><button>Copy</button></article>${composer}</main>`;
+    expect(text()).toBe('because');
+  });
+  it('works when every name is gone, and takes the newest answer', () => {
+    document.body.innerHTML = `<main><div><div><div>${mine}</div></div><div><p>old</p></div><div><div>${mine}</div></div><div><p>because</p></div></div>${composer}</main>`;
+    expect(text()).toBe('because');
+  });
+  it('finds nothing before the answer starts', () => {
+    document.body.innerHTML = `<main><div><div>${mine}</div></div>${composer}</main>`;
+    expect(text()).toBe('');
+  });
+});

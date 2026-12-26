@@ -1,0 +1,166 @@
+// The only file that finds things on the ChatGPT page. Selectors come from selectors.json.
+import bundled from '../../selectors.json';
+import { type AnswerNode, plainText, readNodes } from '../shared/answer';
+import type { Message, Selectors } from '../shared/types';
+
+const selectors: Selectors = bundled;
+
+export type PageSelection = {
+  range: Range;
+  highlight: string;
+  answer: string;
+  answerElement: HTMLElement;
+  /** Where the highlight starts in the answer, from 0 to 1. */
+  position: number;
+};
+
+const elementOf = (node: Node) => (node instanceof Element ? node : node.parentElement);
+const textOf = (el: HTMLElement) => el.innerText ?? el.textContent ?? '';
+const EDITABLE = 'textarea, input, [contenteditable="true"], [role="textbox"]';
+
+/** The answer around a node, or null if the node is not in an answer. */
+function answerAround(node: Node): HTMLElement | null {
+  const el = elementOf(node);
+  if (!el || el.closest(EDITABLE)) return null;
+  const assistant = selectors.assistantMessage.join(',');
+  const user = selectors.userMessage.join(',');
+  if (document.querySelector(`${assistant},${user}`)) return el.closest<HTMLElement>(assistant);
+
+  // The known names match nothing, so ChatGPT changed. Accept any text in the main area.
+  const main = el.closest('main');
+  if (!main || el === main || el.closest('nav, aside, header, footer')) return null;
+  let block = el as HTMLElement;
+  while (block.parentElement && block.parentElement !== main && !block.parentElement.querySelector(EDITABLE)) {
+    block = block.parentElement;
+  }
+  return block;
+}
+
+export function readSelection(): PageSelection | null {
+  const selection = getSelection();
+  if (!selection?.rangeCount || selection.isCollapsed) return null;
+  const range = selection.getRangeAt(0).cloneRange();
+  const answer = answerAround(range.startContainer);
+  if (!answer) return null;
+  let highlight = selection.toString();
+  if (!answer.contains(range.endContainer)) {
+    range.setEnd(answer, answer.childNodes.length);
+    highlight = range.toString();
+  }
+  highlight = highlight.trim();
+  if (!highlight) return null;
+
+  const before = new Range();
+  before.setStart(answer, 0);
+  before.setEnd(range.startContainer, range.startOffset);
+  const position = before.toString().length / Math.max(1, answer.textContent?.length ?? 1);
+  return { range, highlight, answer: textOf(answer).trim(), answerElement: answer, position };
+}
+
+/** Every message loaded on the page, and which one holds the highlight. */
+export function readChat({ answer, answerElement }: PageSelection): { messages: Message[]; index: number } {
+  const assistant = selectors.assistantMessage.join(',');
+  const elements = [...document.querySelectorAll<HTMLElement>([assistant, ...selectors.userMessage].join(','))]
+    .filter((el) => el === answerElement || textOf(el).trim());
+  const index = elements.indexOf(answerElement);
+  if (index === -1) return { messages: [{ role: 'assistant', text: answer }], index: 0 };
+  const messages = elements.map((el): Message =>
+    ({ role: el.matches(assistant) ? 'assistant' : 'user', text: textOf(el).trim() }));
+  return { messages, index };
+}
+
+/** The lasting ID of the chat in the address, or null for new and temporary chats. */
+export function chatIdOf(path: string): string | null {
+  return path.match(/\/c\/([0-9a-f]{8}-[0-9a-f-]{20,})/i)?.[1] ?? null;
+}
+
+const isVisible = (el: Element) => {
+  const r = el.getBoundingClientRect();
+  return r.width > 5 && r.height > 5 && getComputedStyle(el).visibility !== 'hidden';
+};
+
+export function findPromptBox(): HTMLElement | null {
+  const visible = (selector: string) => [...document.querySelectorAll<HTMLElement>(selector)].filter(isVisible);
+  const known = selectors.promptBox.flatMap(visible)[0];
+  if (known) return known;
+  const textbox = visible('[contenteditable="true"][role="textbox"]')[0];
+  if (textbox) return textbox;
+  // Last resort: the largest editable box in the lower part of the window, or anywhere.
+  const all = visible('[contenteditable="true"], textarea');
+  const low = all.filter((el) => el.getBoundingClientRect().bottom > innerHeight / 2);
+  const area = (el: Element) => el.getBoundingClientRect().width * el.getBoundingClientRect().height;
+  return (low.length ? low : all).sort((a, b) => area(b) - area(a))[0] ?? null;
+}
+
+const firstVisible = (list: string[]) =>
+  list.flatMap((s) => [...document.querySelectorAll<HTMLElement>(s)]).find(isVisible) ?? null;
+
+export const isWriting = () => firstVisible(selectors.stopButton) !== null;
+export function findSendButton(): HTMLElement | null {
+  const button = firstVisible(selectors.sendButton);
+  const off = button?.matches(':disabled, [aria-disabled="true"]') || button?.matches(selectors.stopButton.join(','));
+  return off ? null : button;
+}
+
+export function readBox(box: HTMLElement): string {
+  return box instanceof HTMLTextAreaElement ? box.value : textOf(box);
+}
+
+const messagesOf = (list: string[]) => [...document.querySelectorAll<HTMLElement>(list.join(','))];
+const squash = (s: string) => s.replace(/\s+/g, '');
+const OUTSIDE = `${EDITABLE}, form, nav, aside, header, footer`;
+
+export const userMessages = () => messagesOf(selectors.userMessage);
+
+/** The newest message on the page that holds this prompt. */
+export function findQuestion(prompt: string): HTMLElement | null {
+  const opening = squash(prompt.trim().split('\n')[0] ?? '').slice(0, 30);
+  const known = userMessages().at(-1);
+  if (known && squash(known.textContent ?? '').includes(opening)) return known;
+
+  // The known names do not work, so look for the words themselves.
+  let found: HTMLElement | null = null;
+  const walker = document.createTreeWalker(document.querySelector('main') ?? document.body, NodeFilter.SHOW_TEXT);
+  while (walker.nextNode()) {
+    const parent = walker.currentNode.parentElement;
+    if (parent && squash(walker.currentNode.textContent ?? '').startsWith(opening) && !parent.closest(OUTSIDE)) found = parent;
+  }
+  // Grow from the first line to the whole message.
+  const ending = squash(prompt).slice(-20);
+  for (let el = found; el && el.localName !== 'main' && el !== document.body; el = el.parentElement) {
+    if (squash(el.textContent ?? '').includes(ending)) return el;
+  }
+  return found;
+}
+
+/** What ChatGPT has written after the given message so far. */
+export function answerAfter(question: HTMLElement): AnswerNode[] {
+  const following = (list: string[]) => messagesOf(list)
+    .filter((el) => question.compareDocumentPosition(el) & Node.DOCUMENT_POSITION_FOLLOWING);
+  const read = (els: Element[]) => {
+    const nodes = els.filter((el) => !el.matches(OUTSIDE) && !el.querySelector(EDITABLE)).flatMap(readNodes);
+    return plainText(nodes).trim() ? nodes : null;
+  };
+  const known = read(following(selectors.assistantMessage)) ?? read(following(selectors.turn));
+  if (known) return known;
+  // Last resort: the nearest text that comes after the question.
+  for (let el: Element | null = question; el && el.localName !== 'main' && el !== document.body; el = el.parentElement) {
+    const after: Element[] = [];
+    for (let next = el.nextElementSibling; next; next = next.nextElementSibling) after.push(next);
+    const nodes = read(after);
+    if (nodes) return nodes;
+  }
+  return [];
+}
+
+/** Counts only, for error messages. */
+export const describePage = () =>
+  `${userMessages().length} questions, ${messagesOf(selectors.assistantMessage).length} answers, ${messagesOf(selectors.turn).length} turns`;
+
+export function isDark(): boolean {
+  for (const el of [document.body, document.documentElement]) {
+    const [r = 0, g = 0, b = 0, alpha = 1] = (getComputedStyle(el).backgroundColor.match(/[\d.]+/g) ?? []).map(Number);
+    if (alpha > 0) return (r * 299 + g * 587 + b * 114) / 1000 < 128;
+  }
+  return matchMedia('(prefers-color-scheme: dark)').matches;
+}

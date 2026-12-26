@@ -1,0 +1,6 @@
+/** First doubt in a side chat: as much of the loaded chat as fits. */
+export const FIRST_LIMITS = { max: 40_000, reach: Infinity };
+/** Later doubts: only messages up to `reach` places from the highlighted answer. */
+export const LATER_LIMITS = { max: 8_000, reach: 2 };
+/** Marks our own frame, so the script knows it is inside the side chat. */
+export const FRAME_NAME = 'chatgpt-side-window';
