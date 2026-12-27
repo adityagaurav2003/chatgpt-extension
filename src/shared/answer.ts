@@ -9,20 +9,24 @@ const MATH_TAGS = new Set(['math', 'semantics', 'mrow', 'mi', 'mo', 'mn', 'ms', 
 export const SKIP = 'button, [role="button"], svg, style, script, noscript, annotation, input, textarea, img, video, audio, iframe, .sr-only, [aria-hidden="true"]';
 const MATH_NS = 'http://www.w3.org/1998/Math/MathML';
 
-export function readNodes(parent: Element): AnswerNode[] {
+/** `codeOf` returns the full code of an element that is a code block, if the page says what it is. */
+export function readNodes(parent: Element, codeOf: (el: Element) => string | null = () => null): AnswerNode[] {
   const out: AnswerNode[] = [];
   for (const node of parent.childNodes) {
     if (node instanceof Text) { if (node.data) out.push(node.data); continue; }
     if (!(node instanceof Element) || node.matches(SKIP)) continue;
     const tag = node.localName;
-    if (tag === 'pre') {
+    const whole = codeOf(node);
+    if (whole !== null) {
+      out.push({ tag: 'pre', children: [whole.replace(/\n$/, '')] });
+    } else if (tag === 'pre') {
       // Only the code itself, without the bar that holds its language and buttons.
       const code = node.querySelector<HTMLElement>('code') ?? (node as HTMLElement);
       out.push({ tag, children: [(code.innerText ?? code.textContent ?? '').replace(/\n$/, '')] });
     } else if (TEXT_TAGS.has(tag) || MATH_TAGS.has(tag)) {
       const href = tag === 'a' && /^https?:/.test((node as HTMLAnchorElement).href) ? (node as HTMLAnchorElement).href : undefined;
-      out.push({ tag, ...(href ? { href } : {}), children: readNodes(node) });
-    } else out.push(...readNodes(node));
+      out.push({ tag, ...(href ? { href } : {}), children: readNodes(node, codeOf) });
+    } else out.push(...readNodes(node, codeOf));
   }
   return out;
 }

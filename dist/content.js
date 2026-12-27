@@ -18,6 +18,7 @@
   const sendButton = ['[data-testid="send-button"]', "#composer-submit-button", 'button[aria-label="Send" i]', 'button[aria-label="Send prompt" i]'];
   const stopButton = ['[data-testid="stop-button"]', 'button[aria-label^="Stop" i]'];
   const turn = ["[data-turn-key]", '[data-testid^="conversation-turn"]', "[data-turn]", "article"];
+  const codeBlock = ['[data-markdown-copy="code-block"][data-markdown-copy-text]'];
   const assistantMessage = ['[data-markdown-text-style="assistant-message"]', '[data-message-author-role="assistant"]'];
   const userMessage = ["[data-user-message-bubble]", '[data-message-author-role="user"]'];
   const bundled = {
@@ -25,6 +26,7 @@
     sendButton,
     stopButton,
     turn,
+    codeBlock,
     assistantMessage,
     userMessage
   };
@@ -88,7 +90,7 @@
   ]);
   const SKIP = 'button, [role="button"], svg, style, script, noscript, annotation, input, textarea, img, video, audio, iframe, .sr-only, [aria-hidden="true"]';
   const MATH_NS = "http://www.w3.org/1998/Math/MathML";
-  function readNodes(parent) {
+  function readNodes(parent, codeOf2 = () => null) {
     const out = [];
     for (const node of parent.childNodes) {
       if (node instanceof Text) {
@@ -97,13 +99,16 @@
       }
       if (!(node instanceof Element) || node.matches(SKIP)) continue;
       const tag = node.localName;
-      if (tag === "pre") {
+      const whole = codeOf2(node);
+      if (whole !== null) {
+        out.push({ tag: "pre", children: [whole.replace(/\n$/, "")] });
+      } else if (tag === "pre") {
         const code = node.querySelector("code") ?? node;
         out.push({ tag, children: [(code.innerText ?? code.textContent ?? "").replace(/\n$/, "")] });
       } else if (TEXT_TAGS.has(tag) || MATH_TAGS.has(tag)) {
         const href = tag === "a" && /^https?:/.test(node.href) ? node.href : void 0;
-        out.push({ tag, ...href ? { href } : {}, children: readNodes(node) });
-      } else out.push(...readNodes(node));
+        out.push({ tag, ...href ? { href } : {}, children: readNodes(node, codeOf2) });
+      } else out.push(...readNodes(node, codeOf2));
     }
     return out;
   }
@@ -284,15 +289,24 @@
     }
     return [...found];
   }
+  const codeOf = (el) => el.matches(selectors.codeBlock.join(",")) ? el.getAttribute("data-markdown-copy-text") : null;
+  function newestAnswer() {
+    const answers = messagesOf(selectors.assistantMessage);
+    const last = answers.at(-1);
+    if (!last) return [];
+    const turn2 = last.closest(selectors.turn.join(","));
+    return answers.filter((el) => el === last || turn2 && turn2.contains(el)).flatMap((el) => readNodes(el, codeOf));
+  }
   function answerAfter(question, until) {
     const following = (list) => messagesOf(list).filter((el) => question.compareDocumentPosition(el) & Node.DOCUMENT_POSITION_FOLLOWING && (!until || until.compareDocumentPosition(el) & Node.DOCUMENT_POSITION_PRECEDING && !el.contains(until)));
     const read = (els) => {
-      const nodes = els.filter((el) => !el.matches(`${OUTSIDE}, ${SKIP}`) && !el.querySelector(EDITABLE)).filter((el) => !els.some((other) => other !== el && other.contains(el))).flatMap(readNodes);
+      const nodes = els.filter((el) => !el.matches(`${OUTSIDE}, ${SKIP}`) && !el.querySelector(EDITABLE)).filter((el) => !els.some((other) => other !== el && other.contains(el))).flatMap((el) => readNodes(el, codeOf));
       const text = plainText(nodes).trim();
       return text && !FOLD_LABEL.test(text) ? nodes : null;
     };
     const known = read(following(selectors.assistantMessage)) ?? read(following(selectors.turn));
     if (known) return known;
+    if (question.matches(selectors.userMessage.join(","))) return [];
     for (let el = question; el && el.localName !== "main" && el !== document.body; el = el.parentElement) {
       const after = [];
       for (let next = el.nextElementSibling; next && !(until && next.contains(until)); next = next.nextElementSibling) after.push(next);
@@ -380,7 +394,9 @@
   :host(.retired) .layer:not(.notice) { display: none; }
   .notice { right: 24px; bottom: 96px; display: flex; align-items: center; gap: 14px; padding: 8px 8px 8px 18px; border-radius: 24px; background: var(--bg); box-shadow: var(--float); }
   .notice button { height: 34px; padding: 0 16px; border-radius: 17px; background: var(--solid); color: var(--on); font-weight: 600; }
-  .frame:not(.shown) { opacity: 0; pointer-events: none; z-index: -1; }
+  /* ChatGPT removes messages that are scrolled out of view, so while hidden it is very tall and nothing has to scroll.
+     It is scaled down to stay inside the window, because parts outside the window are not drawn. */
+  .frame:not(.shown) { opacity: 0; pointer-events: none; z-index: -1; height: 6000px; transform: scale(.08); transform-origin: 100% 100%; }
   .frame .bar { cursor: default; }
   iframe { flex: 1; width: 100%; min-height: 0; border: 0; }
 
@@ -1224,7 +1240,7 @@ ${chat}`] : [],
       const text = squash(readBox(box));
       if (text && (text === ours || text === squash(prompt))) {
         if (isWriting()) continue;
-        const before = findQuestion(prompt);
+        const before = { question: findQuestion(prompt), answer: JSON.stringify(newestAnswer()) };
         if (await send(text)) {
           worked = true;
           return () => passAnswer(doubt.id, prompt, before);
@@ -1259,12 +1275,20 @@ ${chat}`] : [],
     let changed2 = Date.now();
     let done = false;
     let warned = false;
+    let asked2 = false;
     while (Date.now() - started < 10 * 6e4) {
       await sleep$1(120);
       const quiet = Date.now() - changed2;
       if (done && (again || quiet > 6e4)) return;
       const question = findQuestion(prompt);
-      const nodes = question && question !== before ? answerAfter(question) : [];
+      const found = question !== null && question !== before.question;
+      asked2 ||= found;
+      let nodes = found ? answerAfter(question) : [];
+      if (asked2 && !found) {
+        const newest = newestAnswer();
+        const start = last && squash(plainText(JSON.parse(last))).slice(0, 40);
+        if (last ? squash(plainText(newest)).startsWith(start) : JSON.stringify(newest) !== before.answer) nodes = newest;
+      }
       const seen = JSON.stringify(nodes);
       if (!plainText(nodes).trim()) {
         if (last && !done && quiet > 5e3 && !isWriting()) {
@@ -1273,7 +1297,7 @@ ${chat}`] : [],
         }
         if (!last && !warned && Date.now() - started > (isWriting() ? 12e4 : 25e3)) {
           warned = true;
-          const where = !question ? "question not found" : question === before ? "old question" : "question found";
+          const where = !question ? "question not found" : question === before.question ? "old question" : "question found";
           await problem(id, `The answer could not be read. (${where}, ${describePage()})`);
         }
       } else if (seen !== last) {

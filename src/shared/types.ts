@@ -23,6 +23,7 @@ export type Selectors = {
   sendButton: string[];
   stopButton: string[];
   turn: string[];
+  codeBlock: string[];
   assistantMessage: string[];
   userMessage: string[];
 };

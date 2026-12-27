@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, it } from 'vitest';
 import { plainText } from '../src/shared/answer';
-import { answerAfter, chatIdOf, findQuestion, matchAnswers, readChat, readExchanges, readSelection } from '../src/content/page';
+import { answerAfter, chatIdOf, findQuestion, matchAnswers, newestAnswer, readChat, readExchanges, readSelection } from '../src/content/page';
 
 const select = (start: string, end = start) => {
   const a = document.querySelector(start)!.firstChild!, z = document.querySelector(end)!.firstChild!;
@@ -134,5 +134,20 @@ describe("ChatGPT's page design of December 2026", () => {
     expect(readSelection()?.highlight).toBe('chart of A');
     select('[data-user-message-bubble] p');
     expect(readSelection()).toBeNull();
+  });
+  it('reads all of the code when only a part is drawn', () => {
+    document.body.innerHTML = `<main>${turn('q', '')}</main>`;
+    document.querySelector('[data-markdown-text-style]')!.innerHTML = `<p>Example:</p><div data-markdown-copy="code-block" data-markdown-copy-text="chain = prompt | llm\nchain.invoke()\n"><div>Python</div><pre><code>chain =</code></pre></div>`;
+    const expected = [{ tag: 'p', children: ['Example:'] }, { tag: 'pre', children: ['chain = prompt | llm\nchain.invoke()'] }];
+    expect(newestAnswer()).toEqual(expected);
+    expect(answerAfter(findQuestion('q')!).slice(0, 2)).toEqual(expected);
+  });
+  it('does not take the time or a Thinking label for the answer', () => {
+    document.body.innerHTML = `<main><div data-turn-key="x"><div><div data-user-message-bubble="true"><p>q</p></div></div><span>7:54 PM</span><span role="status">Thinking</span></div></main>`;
+    expect(answerAfter(findQuestion('q')!)).toEqual([]);
+  });
+  it('still finds the newest answer when its question was removed', () => {
+    [...document.querySelectorAll('[data-user-message-bubble]')].at(-1)!.remove();
+    expect(plainText(newestAnswer())).toBe('B');
   });
 });

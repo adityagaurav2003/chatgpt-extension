@@ -216,6 +216,18 @@ function questionsByText(questions: Question[]): HTMLElement[] {
   return [...found];
 }
 
+/** ChatGPT draws long code bit by bit, but keeps all of it in an attribute. */
+const codeOf = (el: Element) => (el.matches(selectors.codeBlock.join(',')) ? el.getAttribute('data-markdown-copy-text') : null);
+
+/** The last answer on the page, for when its question was scrolled away and removed. */
+export function newestAnswer(): AnswerNode[] {
+  const answers = messagesOf(selectors.assistantMessage);
+  const last = answers.at(-1);
+  if (!last) return [];
+  const turn = last.closest(selectors.turn.join(','));
+  return answers.filter((el) => el === last || (turn && turn.contains(el))).flatMap((el) => readNodes(el, codeOf));
+}
+
 /** What ChatGPT has written after the given message so far, up to the message `until`. */
 export function answerAfter(question: HTMLElement, until?: HTMLElement): AnswerNode[] {
   const following = (list: string[]) => messagesOf(list).filter((el) =>
@@ -225,12 +237,14 @@ export function answerAfter(question: HTMLElement, until?: HTMLElement): AnswerN
     const nodes = els
       .filter((el) => !el.matches(`${OUTSIDE}, ${SKIP}`) && !el.querySelector(EDITABLE))
       .filter((el) => !els.some((other) => other !== el && other.contains(el))) // nested ones would be read twice
-      .flatMap(readNodes);
+      .flatMap((el) => readNodes(el, codeOf));
     const text = plainText(nodes).trim();
     return text && !FOLD_LABEL.test(text) ? nodes : null;
   };
   const known = read(following(selectors.assistantMessage)) ?? read(following(selectors.turn));
   if (known) return known;
+  // The known names work, so the answer has not started. Other text here is only a time or a "Thinking" label.
+  if (question.matches(selectors.userMessage.join(','))) return [];
   // Last resort: the nearest text that comes after the question.
   for (let el: Element | null = question; el && el.localName !== 'main' && el !== document.body; el = el.parentElement) {
     const after: Element[] = [];

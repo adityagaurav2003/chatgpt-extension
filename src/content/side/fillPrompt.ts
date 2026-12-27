@@ -2,7 +2,7 @@ import { request } from '../../shared/messages';
 import type { Doubt } from '../../shared/types';
 import { plainText } from '../../shared/answer';
 import { withFocus } from './stayQuiet';
-import { answerAfter, describePage, findPromptBox, findQuestion, findSendButton, isWriting, readBox, userMessages } from '../page';
+import { answerAfter, describePage, findPromptBox, findQuestion, findSendButton, isWriting, newestAnswer, readBox, userMessages } from '../page';
 
 const CHUNK = 2000;
 const sleep = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
@@ -106,7 +106,7 @@ async function deliver(doubt: Doubt): Promise<(() => Promise<void>) | undefined>
     const text = squash(readBox(box));
     if (text && (text === ours || text === squash(prompt))) {
       if (isWriting()) continue; // wait for the previous answer
-      const before = findQuestion(prompt);
+      const before = { question: findQuestion(prompt), answer: JSON.stringify(newestAnswer()) };
       if (await send(text)) {
         worked = true;
         return () => passAnswer(doubt.id, prompt, before);
@@ -139,18 +139,28 @@ function isReady(box: HTMLElement, waited: number): boolean {
 }
 
 /** Sends the answer to the bubble while it is being written, and any late changes until the next doubt. */
-async function passAnswer(id: string, prompt: string, before: HTMLElement | null): Promise<void> {
+type Before = { question: HTMLElement | null; answer: string };
+async function passAnswer(id: string, prompt: string, before: Before): Promise<void> {
   const started = Date.now();
   let last = '';
   let changed = Date.now();
   let done = false;
   let warned = false;
+  let asked = false; // our question was seen on the page
   while (Date.now() - started < 10 * 60_000) {
     await sleep(120);
     const quiet = Date.now() - changed;
     if (done && (again || quiet > 60_000)) return;
     const question = findQuestion(prompt);
-    const nodes = question && question !== before ? answerAfter(question) : [];
+    const found = question !== null && question !== before.question;
+    asked ||= found;
+    let nodes = found ? answerAfter(question) : [];
+    if (asked && !found) {
+      // The question is gone from the page. Go on only if this is clearly the answer to it.
+      const newest = newestAnswer();
+      const start = last && squash(plainText(JSON.parse(last))).slice(0, 40);
+      if (last ? squash(plainText(newest)).startsWith(start) : JSON.stringify(newest) !== before.answer) nodes = newest;
+    }
     const seen = JSON.stringify(nodes);
     if (!plainText(nodes).trim()) {
       // An answer that was already shown stays, even if the page redraws and we lose sight of it.
@@ -160,7 +170,7 @@ async function passAnswer(id: string, prompt: string, before: HTMLElement | null
       }
       if (!last && !warned && Date.now() - started > (isWriting() ? 120_000 : 25_000)) {
         warned = true;
-        const where = !question ? 'question not found' : question === before ? 'old question' : 'question found';
+        const where = !question ? 'question not found' : question === before.question ? 'old question' : 'question found';
         await problem(id, `The answer could not be read. (${where}, ${describePage()})`);
       }
     } else if (seen !== last) {

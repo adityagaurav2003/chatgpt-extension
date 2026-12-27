@@ -72,7 +72,9 @@ const CSS_TEXT = `
   :host(.retired) .layer:not(.notice) { display: none; }
   .notice { right: 24px; bottom: 96px; display: flex; align-items: center; gap: 14px; padding: 8px 8px 8px 18px; border-radius: 24px; background: var(--bg); box-shadow: var(--float); }
   .notice button { height: 34px; padding: 0 16px; border-radius: 17px; background: var(--solid); color: var(--on); font-weight: 600; }
-  .frame:not(.shown) { opacity: 0; pointer-events: none; z-index: -1; }
+  /* ChatGPT removes messages that are scrolled out of view, so while hidden it is very tall and nothing has to scroll.
+     It is scaled down to stay inside the window, because parts outside the window are not drawn. */
+  .frame:not(.shown) { opacity: 0; pointer-events: none; z-index: -1; height: 6000px; transform: scale(.08); transform-origin: 100% 100%; }
   .frame .bar { cursor: default; }
   iframe { flex: 1; width: 100%; min-height: 0; border: 0; }
 
