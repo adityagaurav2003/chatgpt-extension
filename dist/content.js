@@ -18,7 +18,7 @@
   const sendButton = ['[data-testid="send-button"]', "#composer-submit-button", 'button[aria-label="Send" i]', 'button[aria-label="Send prompt" i]'];
   const stopButton = ['[data-testid="stop-button"]', 'button[aria-label^="Stop" i]'];
   const turn = ["[data-turn-key]", '[data-testid^="conversation-turn"]', "[data-turn]", "article"];
-  const codeBlock = ['[data-markdown-copy="code-block"][data-markdown-copy-text]'];
+  const codeBlock = ["[data-chatgpt-copy-code]", '[data-markdown-copy="code-block"]', ".cm-editor"];
   const assistantMessage = ['[data-markdown-text-style="assistant-message"]', '[data-message-author-role="assistant"]'];
   const userMessage = ["[data-user-message-bubble]", '[data-message-author-role="user"]'];
   const bundled = {
@@ -137,9 +137,12 @@
   const elementOf = (node) => node instanceof Element ? node : node.parentElement;
   const textOf = (el) => el.innerText ?? el.textContent ?? "";
   const EDITABLE = 'textarea, input, [contenteditable="true"], [role="textbox"]';
+  const inAnswer = (box) => box.closest([...selectors.codeBlock, ...selectors.assistantMessage].join(",")) !== null;
+  const holdsBox = (el) => [...el.querySelectorAll(EDITABLE)].some((box) => !inAnswer(box));
   function answerAround(node) {
     const el = elementOf(node);
-    if (!el || el.closest(EDITABLE)) return null;
+    const box = el?.closest(EDITABLE);
+    if (!el || box && !inAnswer(box)) return null;
     const assistant = selectors.assistantMessage.join(",");
     const user = selectors.userMessage.join(",");
     if (document.querySelector(`${assistant},${user}`)) {
@@ -151,7 +154,7 @@
     const main = el.closest("main");
     if (!main || el === main || el.closest("nav, aside, header, footer")) return null;
     let block = el;
-    while (block.parentElement && block.parentElement !== main && !block.parentElement.querySelector(EDITABLE)) {
+    while (block.parentElement && block.parentElement !== main && !holdsBox(block.parentElement)) {
       block = block.parentElement;
     }
     return block;
@@ -198,7 +201,7 @@
     return r.width > 5 && r.height > 5 && getComputedStyle(el).visibility !== "hidden";
   };
   function findPromptBox() {
-    const visible = (selector) => [...document.querySelectorAll(selector)].filter(isVisible);
+    const visible = (selector) => [...document.querySelectorAll(selector)].filter((el) => isVisible(el) && !inAnswer(el));
     const known = selectors.promptBox.flatMap(visible)[0];
     if (known) return known;
     const textbox = visible('[contenteditable="true"][role="textbox"]')[0];
@@ -289,7 +292,13 @@
     }
     return [...found];
   }
-  const codeOf = (el) => el.matches(selectors.codeBlock.join(",")) ? el.getAttribute("data-markdown-copy-text") : null;
+  function codeOf(el) {
+    if (!el.matches(selectors.codeBlock.join(","))) return null;
+    const whole = el.getAttribute("data-chatgpt-copy-code") ?? el.getAttribute("data-markdown-copy-text");
+    if (whole !== null) return whole;
+    const lines = [...el.querySelectorAll(".cm-line")];
+    return lines.length ? lines.map((line) => line.textContent).join("\n") : el.querySelector("code")?.textContent ?? null;
+  }
   function newestAnswer() {
     const answers = messagesOf(selectors.assistantMessage);
     const last = answers.at(-1);
@@ -300,7 +309,7 @@
   function answerAfter(question, until) {
     const following = (list) => messagesOf(list).filter((el) => question.compareDocumentPosition(el) & Node.DOCUMENT_POSITION_FOLLOWING && (!until || until.compareDocumentPosition(el) & Node.DOCUMENT_POSITION_PRECEDING && !el.contains(until)));
     const read = (els) => {
-      const nodes = els.filter((el) => !el.matches(`${OUTSIDE}, ${SKIP}`) && !el.querySelector(EDITABLE)).filter((el) => !els.some((other) => other !== el && other.contains(el))).flatMap((el) => readNodes(el, codeOf));
+      const nodes = els.filter((el) => !el.matches(`${OUTSIDE}, ${SKIP}`) && !holdsBox(el)).filter((el) => !els.some((other) => other !== el && other.contains(el))).flatMap((el) => readNodes(el, codeOf));
       const text = plainText(nodes).trim();
       return text && !FOLD_LABEL.test(text) ? nodes : null;
     };

@@ -18,11 +18,15 @@ export type PageSelection = {
 const elementOf = (node: Node) => (node instanceof Element ? node : node.parentElement);
 const textOf = (el: HTMLElement) => el.innerText ?? el.textContent ?? '';
 const EDITABLE = 'textarea, input, [contenteditable="true"], [role="textbox"]';
+/** ChatGPT puts some code in a real editor inside the answer. That is not a box to type a message in. */
+const inAnswer = (box: Element) => box.closest([...selectors.codeBlock, ...selectors.assistantMessage].join(',')) !== null;
+const holdsBox = (el: Element) => [...el.querySelectorAll(EDITABLE)].some((box) => !inAnswer(box));
 
 /** The answer around a node, or null if the node is not in an answer. */
 function answerAround(node: Node): HTMLElement | null {
   const el = elementOf(node);
-  if (!el || el.closest(EDITABLE)) return null;
+  const box = el?.closest(EDITABLE);
+  if (!el || (box && !inAnswer(box))) return null;
   const assistant = selectors.assistantMessage.join(',');
   const user = selectors.userMessage.join(',');
   if (document.querySelector(`${assistant},${user}`)) {
@@ -37,7 +41,7 @@ function answerAround(node: Node): HTMLElement | null {
   const main = el.closest('main');
   if (!main || el === main || el.closest('nav, aside, header, footer')) return null;
   let block = el as HTMLElement;
-  while (block.parentElement && block.parentElement !== main && !block.parentElement.querySelector(EDITABLE)) {
+  while (block.parentElement && block.parentElement !== main && !holdsBox(block.parentElement)) {
     block = block.parentElement;
   }
   return block;
@@ -98,7 +102,7 @@ const isVisible = (el: Element) => {
 };
 
 export function findPromptBox(): HTMLElement | null {
-  const visible = (selector: string) => [...document.querySelectorAll<HTMLElement>(selector)].filter(isVisible);
+  const visible = (selector: string) => [...document.querySelectorAll<HTMLElement>(selector)].filter((el) => isVisible(el) && !inAnswer(el));
   const known = selectors.promptBox.flatMap(visible)[0];
   if (known) return known;
   const textbox = visible('[contenteditable="true"][role="textbox"]')[0];
@@ -216,8 +220,14 @@ function questionsByText(questions: Question[]): HTMLElement[] {
   return [...found];
 }
 
-/** ChatGPT draws long code bit by bit, but keeps all of it in an attribute. */
-const codeOf = (el: Element) => (el.matches(selectors.codeBlock.join(',')) ? el.getAttribute('data-markdown-copy-text') : null);
+/** ChatGPT draws long code bit by bit, but usually keeps all of it in an attribute. */
+function codeOf(el: Element): string | null {
+  if (!el.matches(selectors.codeBlock.join(','))) return null;
+  const whole = el.getAttribute('data-chatgpt-copy-code') ?? el.getAttribute('data-markdown-copy-text');
+  if (whole !== null) return whole;
+  const lines = [...el.querySelectorAll('.cm-line')];
+  return lines.length ? lines.map((line) => line.textContent).join('\n') : el.querySelector('code')?.textContent ?? null;
+}
 
 /** The last answer on the page, for when its question was scrolled away and removed. */
 export function newestAnswer(): AnswerNode[] {
@@ -235,7 +245,7 @@ export function answerAfter(question: HTMLElement, until?: HTMLElement): AnswerN
     && (!until || (until.compareDocumentPosition(el) & Node.DOCUMENT_POSITION_PRECEDING && !el.contains(until))));
   const read = (els: Element[]) => {
     const nodes = els
-      .filter((el) => !el.matches(`${OUTSIDE}, ${SKIP}`) && !el.querySelector(EDITABLE))
+      .filter((el) => !el.matches(`${OUTSIDE}, ${SKIP}`) && !holdsBox(el))
       .filter((el) => !els.some((other) => other !== el && other.contains(el))) // nested ones would be read twice
       .flatMap((el) => readNodes(el, codeOf));
     const text = plainText(nodes).trim();

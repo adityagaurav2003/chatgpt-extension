@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, it } from 'vitest';
 import { plainText } from '../src/shared/answer';
-import { answerAfter, chatIdOf, findQuestion, matchAnswers, newestAnswer, readChat, readExchanges, readSelection } from '../src/content/page';
+import { answerAfter, chatIdOf, findPromptBox, findQuestion, matchAnswers, newestAnswer, readChat, readExchanges, readSelection } from '../src/content/page';
 
 const select = (start: string, end = start) => {
   const a = document.querySelector(start)!.firstChild!, z = document.querySelector(end)!.firstChild!;
@@ -141,6 +141,32 @@ describe("ChatGPT's page design of December 2026", () => {
     const expected = [{ tag: 'p', children: ['Example:'] }, { tag: 'pre', children: ['chain = prompt | llm\nchain.invoke()'] }];
     expect(newestAnswer()).toEqual(expected);
     expect(answerAfter(findQuestion('q')!).slice(0, 2)).toEqual(expected);
+  });
+  // For Python and the like, ChatGPT puts a real editor in the answer, which draws only a part of the code.
+  const editor = (copy: string) => `<p>Example:</p><div data-language="python" ${copy}><div data-code-block="" data-markdown-copy="code-block"><div>Python</div>
+    <div class="cm-editor"><div class="cm-content" contenteditable="true" role="textbox"><div class="cm-line">chain</div></div></div></div></div><p>Done.</p>`;
+  const withCode = (html: string) => {
+    document.body.innerHTML = `<main>${turn('q', '')}</main>`;
+    document.querySelector('[data-markdown-text-style]')!.innerHTML = html;
+  };
+  it('reads an answer that has a code editor in it', () => {
+    withCode(editor('data-chatgpt-copy-code="chain = prompt | llm\nchain.invoke()\n"'));
+    const expected = [{ tag: 'p', children: ['Example:'] }, { tag: 'pre', children: ['chain = prompt | llm\nchain.invoke()'] }, { tag: 'p', children: ['Done.'] }];
+    expect(answerAfter(findQuestion('q')!)).toEqual(expected);
+    expect(newestAnswer()).toEqual(expected);
+  });
+  it('reads the drawn code, without the title bar, when the full code is not given', () => {
+    withCode(editor(''));
+    expect(answerAfter(findQuestion('q')!)[1]).toEqual({ tag: 'pre', children: ['chain'] });
+    withCode('<div data-markdown-copy="code-block"><div>Foo</div><div><code>a\nb</code></div></div>');
+    expect(answerAfter(findQuestion('q')!)).toEqual([{ tag: 'pre', children: ['a\nb'] }]);
+  });
+  it('accepts highlights in a code editor, and never takes it for the prompt box', () => {
+    withCode(editor(''));
+    select('.cm-line');
+    expect(readSelection()?.highlight).toBe('chain');
+    document.querySelectorAll('.cm-content').forEach((el) => { el.getBoundingClientRect = () => new DOMRect(0, 0, 300, 300); });
+    expect(findPromptBox()).toBeNull();
   });
   it('does not take the time or a Thinking label for the answer', () => {
     document.body.innerHTML = `<main><div data-turn-key="x"><div><div data-user-message-bubble="true"><p>q</p></div></div><span>7:54 PM</span><span role="status">Thinking</span></div></main>`;
