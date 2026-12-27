@@ -153,7 +153,12 @@ async function passAnswer(id: string, prompt: string, before: HTMLElement | null
     const nodes = question && question !== before ? answerAfter(question) : [];
     const seen = JSON.stringify(nodes);
     if (!plainText(nodes).trim()) {
-      if (!warned && Date.now() - started > (isWriting() ? 120_000 : 25_000)) {
+      // An answer that was already shown stays, even if the page redraws and we lose sight of it.
+      if (last && !done && quiet > 5000 && !isWriting()) {
+        done = true;
+        await request('progress', { kind: 'answer', id, nodes: JSON.parse(last), done });
+      }
+      if (!last && !warned && Date.now() - started > (isWriting() ? 120_000 : 25_000)) {
         warned = true;
         const where = !question ? 'question not found' : question === before ? 'old question' : 'question found';
         await problem(id, `The answer could not be read. (${where}, ${describePage()})`);

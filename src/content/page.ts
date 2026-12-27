@@ -25,7 +25,13 @@ function answerAround(node: Node): HTMLElement | null {
   if (!el || el.closest(EDITABLE)) return null;
   const assistant = selectors.assistantMessage.join(',');
   const user = selectors.userMessage.join(',');
-  if (document.querySelector(`${assistant},${user}`)) return el.closest<HTMLElement>(assistant);
+  if (document.querySelector(`${assistant},${user}`)) {
+    const answer = el.closest<HTMLElement>(assistant);
+    if (answer || el.closest(user)) return answer;
+    // Parts of an answer, such as a card, can be outside the text itself but in the same turn.
+    const turn = el.closest<HTMLElement>(selectors.turn.join(','));
+    return turn?.querySelector(assistant) ? turn : null;
+  }
 
   // The known names match nothing, so ChatGPT changed. Accept any text in the main area.
   const main = el.closest('main');
@@ -40,7 +46,9 @@ function answerAround(node: Node): HTMLElement | null {
 /** The elements that hold answers, or the whole main area if ChatGPT changed. */
 export function answerBlocks(): Element[] {
   const known = messagesOf(selectors.assistantMessage);
-  return known.length ? known : [...document.querySelectorAll('main')];
+  if (!known.length) return [...document.querySelectorAll('main')];
+  // The turns too, for highlights outside the text of an answer. The text itself comes first.
+  return [...known, ...messagesOf(selectors.turn)];
 }
 
 export function readSelection(): PageSelection | null {
@@ -145,26 +153,47 @@ export function findQuestion(prompt: string): HTMLElement | null {
   return found?.closest<HTMLElement>(selectors.turn.join(',')) ?? found; // the end is cut off
 }
 
-/** The answers to earlier questions, by question ID. `questions` must be in the order they were asked. */
-export function findAnswers(questions: Question[]): Map<string, AnswerNode[]> {
+/** One question in the side chat and its answer. */
+export type Exchange = { key: string; text: string; nodes: AnswerNode[] };
+
+/** The questions on the page now. In a long chat ChatGPT keeps only the ones near the visible part. */
+export function readExchanges(questions: Question[]): Exchange[] {
   const known = userMessages();
   const messages = known.length ? known : questionsByText(questions);
+  return messages.map((el, i) => {
+    const text = squash(el.textContent ?? '');
+    const nodes = answerAfter(el, messages[i + 1]);
+    return { key: el.closest('[data-turn-key]')?.getAttribute('data-turn-key') ?? text + plainText(nodes), text, nodes };
+  });
+}
+
+/** The answers by question ID. Both lists must be in the order the questions were asked. */
+export function matchAnswers(questions: Question[], exchanges: Exchange[]): Map<string, AnswerNode[]> {
   const answers = new Map<string, AnswerNode[]>();
   let next = 0;
   for (const { id, text, quote } of questions) {
     const words = squash(quote ? DOUBT_LABEL + text : text);
-    const at = messages.findIndex((el, i) => {
-      if (i < next) return false;
-      const shown = squash(el.textContent ?? '');
-      if (!shown.includes(words.slice(0, 150))) return false;
+    const at = exchanges.findIndex((exchange, i) => {
+      if (i < next || !exchange.text.includes(words.slice(0, 150))) return false;
       // A follow-up is nothing but its own words, apart from a label or button of the page.
-      return quote ? shown.includes(quote) : shown.length - words.length < 40;
+      return quote ? exchange.text.includes(quote) : exchange.text.length - words.length < 40;
     });
     if (at === -1) continue;
     next = at + 1;
-    answers.set(id, answerAfter(messages[at]!, messages[next]));
+    answers.set(id, exchanges[at]!.nodes);
   }
   return answers;
+}
+
+/** Scrolls the chat by whole screens, so that ChatGPT loads other messages. Returns false at the end. */
+export function scrollChat(screens: number): boolean {
+  for (let el = userMessages()[0]?.parentElement; el; el = el.parentElement) {
+    if (el.scrollHeight <= el.clientHeight + 10 || !/auto|scroll/.test(getComputedStyle(el).overflowY)) continue;
+    const before = el.scrollTop;
+    el.scrollBy({ top: screens * el.clientHeight * 0.8, behavior: 'instant' });
+    return Math.abs(el.scrollTop - before) > 1;
+  }
+  return false;
 }
 
 /** Finds our questions by their words, for when the known names do not work. */

@@ -14,12 +14,12 @@
       if (message?.event) handler(message);
     });
   }
-  const promptBox = ["#prompt-textarea"];
-  const sendButton = ['[data-testid="send-button"]', "#composer-submit-button"];
+  const promptBox = ["#prompt-textarea", '.ProseMirror[contenteditable="true"]'];
+  const sendButton = ['[data-testid="send-button"]', "#composer-submit-button", 'button[aria-label="Send" i]', 'button[aria-label="Send prompt" i]'];
   const stopButton = ['[data-testid="stop-button"]', 'button[aria-label^="Stop" i]'];
-  const turn = ['[data-testid^="conversation-turn"]', "[data-turn]", "article"];
-  const assistantMessage = ['[data-message-author-role="assistant"]'];
-  const userMessage = ['[data-message-author-role="user"]'];
+  const turn = ["[data-turn-key]", '[data-testid^="conversation-turn"]', "[data-turn]", "article"];
+  const assistantMessage = ['[data-markdown-text-style="assistant-message"]', '[data-message-author-role="assistant"]'];
+  const userMessage = ["[data-user-message-bubble]", '[data-message-author-role="user"]'];
   const bundled = {
     promptBox,
     sendButton,
@@ -137,7 +137,12 @@
     if (!el || el.closest(EDITABLE)) return null;
     const assistant = selectors.assistantMessage.join(",");
     const user = selectors.userMessage.join(",");
-    if (document.querySelector(`${assistant},${user}`)) return el.closest(assistant);
+    if (document.querySelector(`${assistant},${user}`)) {
+      const answer = el.closest(assistant);
+      if (answer || el.closest(user)) return answer;
+      const turn2 = el.closest(selectors.turn.join(","));
+      return turn2?.querySelector(assistant) ? turn2 : null;
+    }
     const main = el.closest("main");
     if (!main || el === main || el.closest("nav, aside, header, footer")) return null;
     let block = el;
@@ -148,7 +153,8 @@
   }
   function answerBlocks() {
     const known = messagesOf(selectors.assistantMessage);
-    return known.length ? known : [...document.querySelectorAll("main")];
+    if (!known.length) return [...document.querySelectorAll("main")];
+    return [...known, ...messagesOf(selectors.turn)];
   }
   function readSelection() {
     const selection = getSelection();
@@ -228,24 +234,38 @@
     }
     return found?.closest(selectors.turn.join(",")) ?? found;
   }
-  function findAnswers(questions) {
+  function readExchanges(questions) {
     const known = userMessages();
     const messages = known.length ? known : questionsByText(questions);
+    return messages.map((el, i) => {
+      const text = squash$3(el.textContent ?? "");
+      const nodes = answerAfter(el, messages[i + 1]);
+      return { key: el.closest("[data-turn-key]")?.getAttribute("data-turn-key") ?? text + plainText(nodes), text, nodes };
+    });
+  }
+  function matchAnswers(questions, exchanges) {
     const answers = /* @__PURE__ */ new Map();
     let next = 0;
     for (const { id, text, quote } of questions) {
       const words = squash$3(quote ? DOUBT_LABEL + text : text);
-      const at = messages.findIndex((el, i) => {
-        if (i < next) return false;
-        const shown = squash$3(el.textContent ?? "");
-        if (!shown.includes(words.slice(0, 150))) return false;
-        return quote ? shown.includes(quote) : shown.length - words.length < 40;
+      const at = exchanges.findIndex((exchange, i) => {
+        if (i < next || !exchange.text.includes(words.slice(0, 150))) return false;
+        return quote ? exchange.text.includes(quote) : exchange.text.length - words.length < 40;
       });
       if (at === -1) continue;
       next = at + 1;
-      answers.set(id, answerAfter(messages[at], messages[next]));
+      answers.set(id, exchanges[at].nodes);
     }
     return answers;
+  }
+  function scrollChat(screens) {
+    for (let el = userMessages()[0]?.parentElement; el; el = el.parentElement) {
+      if (el.scrollHeight <= el.clientHeight + 10 || !/auto|scroll/.test(getComputedStyle(el).overflowY)) continue;
+      const before = el.scrollTop;
+      el.scrollBy({ top: screens * el.clientHeight * 0.8, behavior: "instant" });
+      return Math.abs(el.scrollTop - before) > 1;
+    }
+    return false;
   }
   function questionsByText(questions) {
     const found = /* @__PURE__ */ new Set();
@@ -1247,7 +1267,11 @@ ${chat}`] : [],
       const nodes = question && question !== before ? answerAfter(question) : [];
       const seen = JSON.stringify(nodes);
       if (!plainText(nodes).trim()) {
-        if (!warned && Date.now() - started > (isWriting() ? 12e4 : 25e3)) {
+        if (last && !done && quiet > 5e3 && !isWriting()) {
+          done = true;
+          await request("progress", { kind: "answer", id, nodes: JSON.parse(last), done });
+        }
+        if (!last && !warned && Date.now() - started > (isWriting() ? 12e4 : 25e3)) {
           warned = true;
           const where = !question ? "question not found" : question === before ? "old question" : "question found";
           await problem(id, `The answer could not be read. (${where}, ${describePage()})`);
@@ -1291,18 +1315,38 @@ ${chat}`] : [],
     return leftWithin(3e3);
   }
   const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
+  const PATIENCE = 2e4;
   async function readAnswers(questions, wanted) {
     const started = Date.now();
+    const inTime = () => Date.now() - started < PATIENCE;
+    let answers = /* @__PURE__ */ new Map();
+    const complete = () => wanted.every((id) => plainText(answers.get(id) ?? []).trim());
+    while (!complete() && inTime()) {
+      let exchanges = await settled(questions, inTime);
+      answers = matchAnswers(questions, exchanges);
+      let scrolled = false;
+      while (!complete() && inTime() && scrollChat(-1)) {
+        scrolled = true;
+        await sleep(200);
+        const now = readExchanges(questions);
+        const known = new Set(exchanges.map((e) => e.key));
+        exchanges = [...now.filter((e) => !known.has(e.key)), ...exchanges.map((e) => now.find((n) => n.key === e.key) ?? e)];
+        answers = matchAnswers(questions, exchanges);
+      }
+      if (scrolled) scrollChat(1e3);
+      if (!complete()) await sleep(300);
+    }
+    await Promise.all(wanted.map((id) => {
+      const nodes = answers.get(id) ?? [];
+      return request("progress", plainText(nodes).trim() ? { kind: "answer", id, nodes, done: true } : { kind: "problem", id, text: "This answer could not be found in ChatGPT any more." });
+    }));
+  }
+  async function settled(questions, inTime) {
     let last = "";
     for (; ; ) {
-      const found = findAnswers(questions);
-      const answers = wanted.map((id) => ({ id, nodes: found.get(id) ?? [] }));
-      const seen = JSON.stringify(answers);
-      const complete = answers.every(({ nodes }) => plainText(nodes).trim()) && seen === last && !isWriting();
-      if (complete || Date.now() - started > 2e4) {
-        await Promise.all(answers.map(({ id, nodes }) => request("progress", plainText(nodes).trim() ? { kind: "answer", id, nodes, done: true } : { kind: "problem", id, text: "This answer could not be found in ChatGPT any more." })));
-        return;
-      }
+      const exchanges = readExchanges(questions);
+      const seen = JSON.stringify(exchanges);
+      if (exchanges.length && seen === last && !isWriting() || !inTime()) return exchanges;
       last = seen;
       await sleep(250);
     }

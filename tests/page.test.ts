@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, it } from 'vitest';
 import { plainText } from '../src/shared/answer';
-import { answerAfter, chatIdOf, findAnswers, findQuestion, readChat, readSelection } from '../src/content/page';
+import { answerAfter, chatIdOf, findQuestion, matchAnswers, readChat, readExchanges, readSelection } from '../src/content/page';
 
 const select = (start: string, end = start) => {
   const a = document.querySelector(start)!.firstChild!, z = document.querySelector(end)!.firstChild!;
@@ -105,7 +105,7 @@ describe('reading earlier answers', () => {
     { id: 'c', text: 'why?', at: 3, quote: 'bluelight' }, { id: 'd', text: 'more', at: 4 }, { id: 'gone', text: 'deleted', at: 5 }];
   const chat: [string, string][] = [[starter('why?', 'red light'), 'A'], ['<p>more</p>', 'B'], ['<p>I typed this myself</p>', 'X'],
     [starter('why?', 'blue light'), 'C'], ['<p>more</p>', 'D']];
-  const read = () => [...findAnswers(asked)].map(([id, nodes]) => `${id}:${plainText(nodes).trim()}`);
+  const read = () => [...matchAnswers(asked, readExchanges(asked))].map(([id, nodes]) => `${id}:${plainText(nodes).trim()}`);
 
   it('gives each question its own answer, even when the words repeat', () => {
     document.body.innerHTML = `<main>${chat.map(([q, a]) =>
@@ -115,5 +115,24 @@ describe('reading earlier answers', () => {
   it('works when every name is gone', () => {
     document.body.innerHTML = `<main>${chat.filter(([, a]) => a !== 'X').map(([q, a]) => `<div><div>${q}</div></div><div><p>${a}</p></div>`).join('')}</main>`;
     expect(read()).toEqual(['a:A', 'b:B', 'c:C', 'd:D']);
+  });
+});
+
+describe("ChatGPT's page design of December 2026", () => {
+  const turn = (q: string, a: string) => `<div data-turn-key="${q}"><div><div data-user-message-bubble="true"><p>${q}</p></div></div><span>7:54 PM</span>
+    <div><div data-markdown-text-style="assistant-message"><p>${a}</p></div><div class="card">chart of ${a}</div></div><button>Copy</button></div>`;
+  beforeEach(() => { document.body.innerHTML = `<main><div>one two</div>${turn('first', 'A')}${turn('second', 'B')}</main>`; });
+  it('finds the newest answer and the earlier ones', () => {
+    expect(plainText(answerAfter(findQuestion('second')!)).trim()).toBe('B');
+    expect(readExchanges([]).map((e) => [e.key, e.text, plainText(e.nodes).trim()])).toEqual([['first', 'first', 'A'], ['second', 'second', 'B']]);
+  });
+  it('accepts highlights in answers and cards, but not in questions', () => {
+    select('[data-markdown-text-style] p');
+    expect(readSelection()?.answer).toBe('A');
+    expect(readChat(readSelection()!)).toMatchObject({ index: 1, messages: [{ role: 'user', text: 'first' }, { role: 'assistant', text: 'A' }, {}, {}] });
+    select('.card');
+    expect(readSelection()?.highlight).toBe('chart of A');
+    select('[data-user-message-bubble] p');
+    expect(readSelection()).toBeNull();
   });
 });
