@@ -28,6 +28,15 @@ export const getLink = (mainChatId: string) => inOrder(async () => (await readLi
 export const saveLink = (mainChatId: string, sideChatId: string) =>
   inOrder(async () => chrome.storage.local.set({ sideChats: { ...(await readLinks()), [mainChatId]: sideChatId } }));
 
+// The chats the extension started itself. They are hidden in ChatGPT's list of chats.
+async function readHidden(): Promise<string[]> {
+  const hidden = (await chrome.storage.local.get('hidden')).hidden as string[] | undefined;
+  return hidden ?? Object.values(await readLinks()); // chats from before this list existed
+}
+export const getHidden = () => inOrder(readHidden);
+export const hideChat = (id: string) => inOrder(async () =>
+  chrome.storage.local.set({ hidden: [...new Set([...(await readHidden()), id])] }));
+
 const marksKey = (mainChatId: string) => `marks:${mainChatId}`;
 async function readMarks(mainChatId: string): Promise<Mark[]> {
   const key = marksKey(mainChatId);

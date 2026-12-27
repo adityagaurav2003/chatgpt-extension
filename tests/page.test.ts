@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, it } from 'vitest';
 import { plainText } from '../src/shared/answer';
-import { answerAfter, chatIdOf, findPromptBox, findQuestion, matchAnswers, newestAnswer, readChat, readExchanges, readSelection } from '../src/content/page';
+import { answerAfter, chatIdOf, chatRows, findPromptBox, findQuestion, matchAnswers, newestAnswer, readChat, readExchanges, readSelection } from '../src/content/page';
 
 const select = (start: string, end = start) => {
   const a = document.querySelector(start)!.firstChild!, z = document.querySelector(end)!.firstChild!;
@@ -96,6 +96,16 @@ describe('finding the answer in the side chat', () => {
     document.body.innerHTML = `<main><div><div>${mine}</div></div>${composer}</main>`;
     expect(text()).toBe('');
   });
+});
+
+it('finds the rows of one chat in the list, and of no other', () => {
+  const id = '11111111-2222-3333-4444-555555555555', other = id.replace('1', '9');
+  const row = (i: string) => `<div data-sidebar-archive-key="k" class="${i}"><div data-sidebar-archive-chatgpt-id="${i}">x</div></div><a class="${i}" href="/c/${i}">x</a>`;
+  document.body.innerHTML = `<nav>${row(id)}${row(other)}</nav><main><a href="/c/${id}">a link in an answer</a></main>`;
+  const found = chatRows(id).flatMap((s) => [...document.querySelectorAll(s)]);
+  expect(found).toHaveLength(3);
+  expect(found.every((el) => el.closest(`[class="${id}"]`))).toBe(true);
+  expect(chatRows('x"] , body')).toEqual([]);
 });
 
 describe('reading earlier answers', () => {

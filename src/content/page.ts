@@ -96,6 +96,9 @@ export function chatIdOf(path: string): string | null {
   return path.match(/\/c\/([0-9a-f]{8}-[0-9a-f-]{20,})/i)?.[1] ?? null;
 }
 
+/** The rows of a chat in the list on the left. One selector each, so that an outdated one does no harm. */
+export const chatRows = (id: string) => (/^[0-9a-f-]+$/i.test(id) ? selectors.chatRow.map((s) => s.replaceAll('{id}', id)) : []);
+
 const isVisible = (el: Element) => {
   const r = el.getBoundingClientRect();
   return r.width > 5 && r.height > 5 && getComputedStyle(el).visibility !== 'hidden';

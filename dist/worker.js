@@ -33,6 +33,12 @@
   }
   const getLink = (mainChatId) => inOrder(async () => (await readLinks())[mainChatId] ?? null);
   const saveLink = (mainChatId, sideChatId) => inOrder(async () => chrome.storage.local.set({ sideChats: { ...await readLinks(), [mainChatId]: sideChatId } }));
+  async function readHidden() {
+    const hidden = (await chrome.storage.local.get("hidden")).hidden;
+    return hidden ?? Object.values(await readLinks());
+  }
+  const getHidden = () => inOrder(readHidden);
+  const hideChat = (id) => inOrder(async () => chrome.storage.local.set({ hidden: [.../* @__PURE__ */ new Set([...await readHidden(), id])] }));
   const marksKey = (mainChatId) => `marks:${mainChatId}`;
   async function readMarks(mainChatId) {
     const key = marksKey(mainChatId);
@@ -92,6 +98,11 @@
     },
     async progress(progress, sender) {
       void tell(tabId(sender), { event: "progress", progress });
+      return null;
+    },
+    getHidden: () => getHidden(),
+    async hideChat({ id }) {
+      await hideChat(id);
       return null;
     },
     nextDoubt: (_args, sender) => firstDoubt(tabId(sender)),

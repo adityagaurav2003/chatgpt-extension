@@ -18,6 +18,7 @@
   const sendButton = ['[data-testid="send-button"]', "#composer-submit-button", 'button[aria-label="Send" i]', 'button[aria-label="Send prompt" i]'];
   const stopButton = ['[data-testid="stop-button"]', 'button[aria-label^="Stop" i]'];
   const turn = ["[data-turn-key]", '[data-testid^="conversation-turn"]', "[data-turn]", "article"];
+  const chatRow = ['[data-sidebar-archive-key]:has([data-sidebar-archive-chatgpt-id="{id}"])', '[data-sidebar-archive-chatgpt-id="{id}"]', 'nav a[href$="/c/{id}"]', 'aside a[href$="/c/{id}"]'];
   const codeBlock = ["[data-chatgpt-copy-code]", '[data-markdown-copy="code-block"]', ".cm-editor"];
   const assistantMessage = ['[data-markdown-text-style="assistant-message"]', '[data-message-author-role="assistant"]'];
   const userMessage = ["[data-user-message-bubble]", '[data-message-author-role="user"]'];
@@ -26,6 +27,7 @@
     sendButton,
     stopButton,
     turn,
+    chatRow,
     codeBlock,
     assistantMessage,
     userMessage
@@ -196,6 +198,7 @@
   function chatIdOf(path) {
     return path.match(/\/c\/([0-9a-f]{8}-[0-9a-f-]{20,})/i)?.[1] ?? null;
   }
+  const chatRows = (id) => /^[0-9a-f-]+$/i.test(id) ? selectors.chatRow.map((s) => s.replaceAll("{id}", id)) : [];
   const isVisible = (el) => {
     const r = el.getBoundingClientRect();
     return r.width > 5 && r.height > 5 && getComputedStyle(el).visibility !== "hidden";
@@ -1116,6 +1119,15 @@ ${chat}`] : [],
     window.addEventListener("scroll", move, { capture: true, passive: true });
     window.addEventListener("resize", move);
   }
+  function hideSideChats() {
+    const sheet = new CSSStyleSheet();
+    document.adoptedStyleSheets.push(sheet);
+    const hide = (ids) => sheet.replaceSync(ids.flatMap(chatRows).map((row) => `${row} { display: none !important; }`).join("\n"));
+    request("getHidden", {}).then(hide).catch((error) => console.error("[Side Window]", error));
+    chrome.storage.onChanged.addListener((changes, area) => {
+      if (area === "local" && changes.hidden) hide(changes.hidden.newValue ?? []);
+    });
+  }
   let borrowing = false;
   const frame = () => window.frameElement;
   function stayQuiet() {
@@ -1250,8 +1262,10 @@ ${chat}`] : [],
       if (text && (text === ours || text === squash(prompt))) {
         if (isWriting()) continue;
         const before = { question: findQuestion(prompt), answer: JSON.stringify(newestAnswer()) };
+        const isNew = !location.pathname.includes("/c/");
         if (await send(text)) {
           worked = true;
+          if (isNew) void hideThisChat();
           return () => passAnswer(doubt.id, prompt, before);
         }
         await problem(doubt.id, "ChatGPT did not accept the message.");
@@ -1271,6 +1285,16 @@ ${chat}`] : [],
       }
     }
     return void 0;
+  }
+  async function hideThisChat() {
+    for (let waited = 0; waited < 6e4; waited += 100) {
+      const id = chatIdOf(location.pathname);
+      if (id) {
+        await request("hideChat", { id }).catch(console.error);
+        return;
+      }
+      await sleep$1(100);
+    }
   }
   let worked = false;
   function isReady(box, waited) {
@@ -1399,6 +1423,7 @@ ${chat}`] : [],
   if (window === window.top) {
     guardKeyboard();
     startAskButton();
+    hideSideChats();
     startMarks();
     startSideChat();
     watchForUpdate();

@@ -1,6 +1,6 @@
 import { listen } from '../shared/messages';
 import type { TabEvent } from '../shared/types';
-import { addDoubt, clearDoubts, dropDoubt, dropMark, firstDoubt, getLink, getMarks, saveLink, saveMark } from './storage';
+import { addDoubt, clearDoubts, dropDoubt, dropMark, firstDoubt, getHidden, getLink, getMarks, hideChat, saveLink, saveMark } from './storage';
 
 const tabId = (sender: chrome.runtime.MessageSender): number => {
   if (sender.tab?.id === undefined) throw new Error('Message did not come from a tab');
@@ -24,6 +24,8 @@ listen({
   async sideReady(_args, sender) { void tell(tabId(sender), { event: 'sideReady' }); return null; },
   async sideChat({ id }, sender) { void tell(tabId(sender), { event: 'sideChat', id }); return null; },
   async progress(progress, sender) { void tell(tabId(sender), { event: 'progress', progress }); return null; },
+  getHidden: () => getHidden(),
+  async hideChat({ id }) { await hideChat(id); return null; },
   nextDoubt: (_args, sender) => firstDoubt(tabId(sender)),
   async doubtDone(_args, sender) { await dropDoubt(tabId(sender)); return null; },
 });

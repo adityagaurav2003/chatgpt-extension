@@ -2,7 +2,7 @@ import { request } from '../../shared/messages';
 import type { Doubt } from '../../shared/types';
 import { plainText } from '../../shared/answer';
 import { withFocus } from './stayQuiet';
-import { answerAfter, describePage, findPromptBox, findQuestion, findSendButton, isWriting, newestAnswer, readBox, userMessages } from '../page';
+import { answerAfter, chatIdOf, describePage, findPromptBox, findQuestion, findSendButton, isWriting, newestAnswer, readBox, userMessages } from '../page';
 
 const CHUNK = 2000;
 const sleep = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
@@ -107,8 +107,10 @@ async function deliver(doubt: Doubt): Promise<(() => Promise<void>) | undefined>
     if (text && (text === ours || text === squash(prompt))) {
       if (isWriting()) continue; // wait for the previous answer
       const before = { question: findQuestion(prompt), answer: JSON.stringify(newestAnswer()) };
+      const isNew = !location.pathname.includes('/c/');
       if (await send(text)) {
         worked = true;
+        if (isNew) void hideThisChat();
         return () => passAnswer(doubt.id, prompt, before);
       }
       await problem(doubt.id, 'ChatGPT did not accept the message.');
@@ -128,6 +130,15 @@ async function deliver(doubt: Doubt): Promise<(() => Promise<void>) | undefined>
     }
   }
   return undefined;
+}
+
+/** The doubt started a new chat, so it is ours: hide it in the list of chats as soon as it has an ID. */
+async function hideThisChat(): Promise<void> {
+  for (let waited = 0; waited < 60_000; waited += 100) {
+    const id = chatIdOf(location.pathname);
+    if (id) { await request('hideChat', { id }).catch(console.error); return; }
+    await sleep(100);
+  }
 }
 
 /** The rich editor appears only once the page works. An old chat must also have loaded its messages. */

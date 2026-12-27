@@ -23,6 +23,8 @@ export type Selectors = {
   sendButton: string[];
   stopButton: string[];
   turn: string[];
+  /** A chat in the list on the left. `{id}` stands for the ID of the chat. */
+  chatRow: string[];
   codeBlock: string[];
   assistantMessage: string[];
   userMessage: string[];
@@ -42,6 +44,7 @@ export type Requests = {
   saveLink: { args: { mainChatId: string; sideChatId: string }; result: null };
   getMarks: { args: { mainChatId: string }; result: Mark[] };
   saveMark: { args: { mainChatId: string; mark: Mark }; result: null };
+  getHidden: { args: object; result: string[] };
   dropMark: { args: { mainChatId: string; id: string }; result: null };
   read: { args: { questions: Question[]; wanted: string[] }; result: null };
   // from the side page
@@ -49,6 +52,7 @@ export type Requests = {
   sideChat: { args: { id: string }; result: null };
   nextDoubt: { args: object; result: Doubt | null };
   doubtDone: { args: object; result: null };
+  hideChat: { args: { id: string }; result: null };
   progress: { args: Progress; result: null };
 };
 

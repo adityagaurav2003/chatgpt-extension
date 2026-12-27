@@ -1,7 +1,7 @@
 {
   "manifest_version": 3,
   "name": "Side Window for ChatGPT",
-  "version": "1.1.3",
+  "version": "1.1.4",
   "description": "Highlight part of a ChatGPT answer, ask a doubt, and read the reply in a small bubble without losing your place.",
   "icons": {
     "16": "dist/icons/16.png",
