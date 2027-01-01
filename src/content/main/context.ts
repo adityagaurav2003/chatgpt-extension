@@ -9,24 +9,30 @@ export type PromptInput = {
   doubt: string;
   /** Where the highlight starts in its message, from 0 to 1. Used when the quote repeats or is not found. */
   position: number;
+  /** What was already asked about this highlight, oldest first. */
+  earlier?: { question: string; answer: string }[];
 };
 export type Limits = { max: number; reach: number };
 
 const GAP = '[...]';
 const SMALLEST_PIECE = 200;
+/** The part of the prompt that earlier questions may take. */
+const EARLIER_SHARE = 0.4;
 const squash = (s: string) => s.replace(/\s+/g, '');
 
-function fill(chat: string, highlight: string, doubt: string): string {
+function fill(chat: string, highlight: string, doubt: string, before: string): string {
   return [
     `${DOUBT_LABEL} ${doubt}`,
     `It is about this part of a ChatGPT answer I am reading:\n"${highlight}"`,
+    ...(before ? [`What I already asked you about this part, and your answers:\n\n${before}`] : []),
     ...(chat ? [`The chat, for background:\n\n${chat}`] : []),
     'Answer only my doubt from the first line, about the part I highlighted. Keep it short and simple.',
   ].join('\n\n');
 }
 
-export function buildPrompt({ messages, index, highlight, doubt, position }: PromptInput, { max, reach }: Limits): string {
+export function buildPrompt({ messages, index, highlight, doubt, position, earlier = [] }: PromptInput, { max, reach }: Limits): string {
   const question = doubt.trim() || 'Explain this simply.';
+  const before = tell(earlier, max * EARLIER_SHARE);
   const texts = new Map<number, string>(); // the messages that made it in
   const render = () => {
     const parts: string[] = [];
@@ -37,7 +43,7 @@ export function buildPrompt({ messages, index, highlight, doubt, position }: Pro
         parts.push(`${who}: ${text}`);
       } else if (parts.at(-1) !== GAP) parts.push(GAP);
     });
-    return fill(texts.size ? parts.join('\n\n') : '', highlight, question);
+    return fill(texts.size ? parts.join('\n\n') : '', highlight, question, before);
   };
   /** Adds a message, shortened if needed. Returns false when there is no more room. */
   const add = (i: number, shorten: (text: string, room: number) => string): boolean => {
@@ -61,6 +67,17 @@ export function buildPrompt({ messages, index, highlight, doubt, position }: Pro
     }
   }
   return render();
+}
+
+/** The newest questions and answers that fit in `room`. */
+function tell(earlier: { question: string; answer: string }[], room: number): string {
+  let text = '';
+  for (const { question, answer } of [...earlier].reverse()) {
+    const next = `Me: ${question}\n\nChatGPT: ${answer}${text && '\n\n'}${text}`;
+    if (next.length > room) return text || `${next.slice(0, room - GAP.length - 1)} ${GAP}`;
+    text = next;
+  }
+  return text;
 }
 
 /** Drops the paragraphs farthest from the highlight until the rest fits in `room`. */

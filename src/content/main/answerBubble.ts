@@ -1,23 +1,31 @@
 // The bubble with the question and its answer, drawn in our own style.
-import { drawNodes } from '../../shared/answer';
+import { drawNodes, plainText } from '../../shared/answer';
 import { FIRST_LIMITS, LATER_LIMITS } from '../../shared/config';
 import type { Doubt, Mark, Progress, Question } from '../../shared/types';
 import { type PageSelection, readChat } from '../page';
 import { drawHighlight, ICONS, keepFocus, makeDraggable, mount, placeBeside, setKeyHandler } from '../ui';
 import { buildPrompt } from './context';
 import { addMark, allQuestions, removeMark, saveMark } from './marks';
-import { ask, readAgain, showFrame } from './sideFrame';
+import { ask, canShowFrame, readAgain, showFrame } from './sideFrame';
 
 let bubble: HTMLElement | null = null;
 /** Draws the answers in the open bubble, by question ID. */
 const views = new Map<string, (progress: Progress) => void>();
-/** Answers seen since this page was loaded. Kept in memory only, never stored. */
+/** What was heard about each question since this page was loaded. Complete answers are also saved with the mark. */
 const latest = new Map<string, Progress>();
 const asked = new Set<string>();
 
 const receive = (progress: Progress) => {
   latest.set(progress.id, progress);
   views.get(progress.id)?.(progress);
+};
+/** Saves the answer with the mark once it is complete. */
+const receiveFor = (mark: Mark) => (progress: Progress) => {
+  receive(progress);
+  const question = mark.questions.find((q) => q.id === progress.id);
+  if (!question || progress.kind !== 'answer' || !progress.done) return;
+  question.answer = progress.nodes;
+  saveMark(mark);
 };
 
 export function closeAnswer(): void {
@@ -29,17 +37,22 @@ export function closeAnswer(): void {
   drawHighlight(null);
 }
 
-/** The side chat is being replaced, so unfinished answers will not arrive here. They are read again when needed. */
+/** The side chat is being replaced, so unfinished answers will not arrive here. */
 export function forgetUnfinished(): void {
   closeAnswer();
   asked.clear();
   for (const [id, progress] of latest) if (progress.kind !== 'answer' || !progress.done) latest.delete(id);
 }
 
-function makeDoubt(selected: PageSelection, question: Question): Doubt {
-  const about = { ...readChat(selected), highlight: selected.highlight, position: selected.position, doubt: question.text };
-  // The side chat already knows the context of a follow-up, so only the words themselves are sent.
-  return { id: question.id, first: buildPrompt(about, FIRST_LIMITS), later: question.quote ? buildPrompt(about, LATER_LIMITS) : question.text };
+function makeDoubt(selected: PageSelection, mark: Mark, question: Question): Doubt {
+  const before = mark.questions.slice(0, mark.questions.indexOf(question));
+  const earlier = before.flatMap(({ text, answer }) => (answer ? [{ question: text, answer: plainText(answer).trim() }] : []));
+  const about = { ...readChat(selected), highlight: selected.highlight, position: selected.position, doubt: question.text, earlier };
+  const after = before.at(-1)?.id;
+  return {
+    id: question.id, first: buildPrompt(about, FIRST_LIMITS), later: buildPrompt(about, LATER_LIMITS),
+    ...(after && !question.quote ? { follow: { after, words: question.text } } : {}),
+  };
 }
 
 /** Asks a new doubt and marks the highlight. */
@@ -52,8 +65,15 @@ export function openAnswer(selected: PageSelection, text: string): void {
 export function openMark(mark: Mark, selected: PageSelection): void {
   const { showTurn } = openBubble(mark, selected, mark.questions[0]?.text ?? '');
   mark.questions.forEach((question, i) => showTurn(question, i > 0));
-  const missing = mark.questions.map((q) => q.id).filter((id) => !asked.has(id) && latest.get(id)?.kind !== 'answer');
-  if (missing.length) void readAgain(allQuestions(), missing, receive);
+  const missing = mark.questions.map((q) => q.id).filter((id) => !asked.has(id) && !knownAnswer(mark, id));
+  if (missing.length) void readAgain(allQuestions(), missing, receiveFor(mark));
+}
+
+function knownAnswer(mark: Mark, id: string): Progress | undefined {
+  const heard = latest.get(id);
+  if (heard && (heard.kind === 'answer' || asked.has(id))) return heard;
+  const nodes = mark.questions.find((q) => q.id === id)?.answer;
+  return nodes && { kind: 'answer', id, nodes, done: true };
 }
 
 function openBubble(mark: Mark, selected: PageSelection, title: string) {
@@ -99,11 +119,11 @@ function openBubble(mark: Mark, selected: PageSelection, title: string) {
       open.className = 'link';
       open.textContent = 'Show ChatGPT';
       open.addEventListener('click', () => showFrame(true));
-      turn.replaceChildren(note, open);
+      turn.replaceChildren(note, ...(canShowFrame() ? [open] : []));
     };
     views.set(question.id, show);
-    const known = latest.get(question.id);
-    if (known && (known.kind === 'answer' || asked.has(question.id))) show(known);
+    const known = knownAnswer(mark, question.id);
+    if (known) show(known);
   };
 
   /** `highlight` is given for a new doubt, and left out for a follow-up. */
@@ -115,7 +135,7 @@ function openBubble(mark: Mark, selected: PageSelection, title: string) {
     asked.add(question.id);
     showTurn(question, !quote);
     if (!quote) requestAnimationFrame(() => { body.scrollTop = body.scrollHeight; });
-    ask(makeDoubt(selected, question), receive).catch((error) => {
+    ask(makeDoubt(selected, mark, question), receiveFor(mark)).catch((error) => {
       console.error('[Side Window]', error);
       receive({ kind: 'problem', id: question.id, text: 'The extension was updated. Reload this page and ask again.' });
     });

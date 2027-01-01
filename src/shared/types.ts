@@ -2,16 +2,21 @@ import type { AnswerNode } from './answer';
 
 export type Message = { role: 'user' | 'assistant'; text: string };
 
-/** The side page picks one prompt: `first` in an empty chat, `later` in a chat that has messages. */
-export type Doubt = { id: string; first: string; later: string };
+/**
+ * The side page picks one prompt: `first` in an empty chat, `later` in a chat that has messages.
+ * A follow-up is sent as just its `words` if the question `after` which it comes was asked in the same side chat.
+ */
+export type Doubt = { id: string; first: string; later: string; follow?: { after: string; words: string } };
 
-/** One question about a mark. The answer is not stored: it is read from the side chat when needed. */
+/** One question about a mark, with its answer, because the temporary side chat is not kept by ChatGPT. */
 export type Question = {
   id: string;
   text: string;
   at: number;
   /** Start of the highlighted text without spaces. Missing for follow-ups. */
   quote?: string;
+  /** Missing until the answer is complete, and for questions from before version 1.2. */
+  answer?: AnswerNode[];
 };
 
 /** A highlight the user asked about, and how to find it again (see anchors.ts). */
@@ -25,6 +30,11 @@ export type Selectors = {
   turn: string[];
   /** A chat in the list on the left. `{id}` stands for the ID of the chat. */
   chatRow: string[];
+  chatRowId: string[];
+  /** The whole row, when its ID is on a part of it. */
+  chatRowWhole: string[];
+  deleteConfirm: string[];
+  notice: string[];
   codeBlock: string[];
   assistantMessage: string[];
   userMessage: string[];
@@ -41,15 +51,14 @@ export type Requests = {
   reset: { args: object; result: null };
   ask: { args: Doubt; result: null };
   getLink: { args: { mainChatId: string }; result: string | null };
-  saveLink: { args: { mainChatId: string; sideChatId: string }; result: null };
+  forgetChat: { args: { mainChatId: string }; result: null };
   getMarks: { args: { mainChatId: string }; result: Mark[] };
   saveMark: { args: { mainChatId: string; mark: Mark }; result: null };
   getHidden: { args: object; result: string[] };
   dropMark: { args: { mainChatId: string; id: string }; result: null };
   read: { args: { questions: Question[]; wanted: string[] }; result: null };
   // from the side page
-  sideReady: { args: object; result: null };
-  sideChat: { args: { id: string }; result: null };
+  sideReady: { args: { old: boolean }; result: null };
   nextDoubt: { args: object; result: Doubt | null };
   doubtDone: { args: object; result: null };
   hideChat: { args: { id: string }; result: null };
@@ -60,6 +69,5 @@ export type Requests = {
 export type TabEvent =
   | { event: 'doubt' }
   | { event: 'read'; questions: Question[]; wanted: string[] }
-  | { event: 'sideReady' }
-  | { event: 'sideChat'; id: string }
+  | { event: 'sideReady'; old: boolean }
   | { event: 'progress'; progress: Progress };

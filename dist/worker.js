@@ -32,7 +32,6 @@
     return (await chrome.storage.local.get("sideChats")).sideChats ?? {};
   }
   const getLink = (mainChatId) => inOrder(async () => (await readLinks())[mainChatId] ?? null);
-  const saveLink = (mainChatId, sideChatId) => inOrder(async () => chrome.storage.local.set({ sideChats: { ...await readLinks(), [mainChatId]: sideChatId } }));
   async function readHidden() {
     const hidden = (await chrome.storage.local.get("hidden")).hidden;
     return hidden ?? Object.values(await readLinks());
@@ -54,6 +53,12 @@
     if (others.length) await chrome.storage.local.set({ [marksKey(mainChatId)]: others });
     else await chrome.storage.local.remove(marksKey(mainChatId));
   });
+  const forgetChat = (mainChatId) => inOrder(async () => {
+    const hidden = await readHidden();
+    const { [mainChatId]: _gone, ...sideChats } = await readLinks();
+    await chrome.storage.local.set({ sideChats, hidden });
+    await chrome.storage.local.remove(marksKey(mainChatId));
+  });
   const tabId = (sender) => {
     if (sender.tab?.id === void 0) throw new Error("Message did not come from a tab");
     return sender.tab.id;
@@ -71,8 +76,8 @@
       return null;
     },
     getLink: ({ mainChatId }) => getLink(mainChatId),
-    async saveLink({ mainChatId, sideChatId }) {
-      await saveLink(mainChatId, sideChatId);
+    async forgetChat({ mainChatId }) {
+      await forgetChat(mainChatId);
       return null;
     },
     getMarks: ({ mainChatId }) => getMarks(mainChatId),
@@ -88,12 +93,8 @@
       void tell(tabId(sender), { event: "read", questions, wanted });
       return null;
     },
-    async sideReady(_args, sender) {
-      void tell(tabId(sender), { event: "sideReady" });
-      return null;
-    },
-    async sideChat({ id }, sender) {
-      void tell(tabId(sender), { event: "sideChat", id });
+    async sideReady({ old }, sender) {
+      void tell(tabId(sender), { event: "sideReady", old });
       return null;
     },
     async progress(progress, sender) {

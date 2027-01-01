@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, it } from 'vitest';
 import { plainText } from '../src/shared/answer';
-import { answerAfter, chatIdOf, chatRows, findPromptBox, findQuestion, matchAnswers, newestAnswer, readChat, readExchanges, readSelection } from '../src/content/page';
+import { answerAfter, chatIdOf, chatOfRow, chatRows, confirmsDelete, isTemporary, findPromptBox, findQuestion, matchAnswers, newestAnswer, readChat, readExchanges, readSelection } from '../src/content/page';
 
 const select = (start: string, end = start) => {
   const a = document.querySelector(start)!.firstChild!, z = document.querySelector(end)!.firstChild!;
@@ -185,5 +185,36 @@ describe("ChatGPT's page design of December 2026", () => {
   it('still finds the newest answer when its question was removed', () => {
     [...document.querySelectorAll('[data-user-message-bubble]')].at(-1)!.remove();
     expect(plainText(newestAnswer())).toBe('B');
+  });
+});
+
+describe('temporary chats and deleted chats', () => {
+  const id = '11111111-2222-3333-4444-555555555555';
+  it('knows a temporary chat by its address', () => {
+    expect(isTemporary('?temporary-chat=true')).toBe(true);
+    expect(isTemporary('?a=1&temporary-chat=true')).toBe(true);
+    expect(isTemporary('')).toBe(false);
+    expect(isTemporary('?temporary-chat=false')).toBe(false);
+  });
+  it('knows which chat a row in the list belongs to, in both designs', () => {
+    document.body.innerHTML = `
+      <div data-sidebar-archive-key="k"><div data-sidebar-archive-chatgpt-id="${id}">A</div><button id="new">...</button></div>
+      <nav><a href="/c/${id}">B<button id="old">...</button></a><a href="/library" id="other">Library</a></nav><main><p id="text">x</p></main>`;
+    const of = (q: string) => chatOfRow(document.querySelector(q)!);
+    expect(of('#new')).toBe(id);
+    expect(of('#old')).toBe(id);
+    expect(of('#other')).toBeNull();
+    expect(of('#text')).toBeNull();
+  });
+  it('recognises only the button that really deletes a chat', () => {
+    document.body.innerHTML = `
+      <div role="dialog"><form><button type="button" id="cancel">Cancel</button><button type="submit" id="new"><span>Delete chat</span></button></form></div>
+      <div role="dialog"><button data-testid="delete-conversation-confirm-button" id="old">Delete</button></div>
+      <div role="dialog"><form><button type="submit" data-archive-confirm-button="true" id="archive">Archive</button></form></div>
+      <div role="menu"><button id="menu">Delete chat</button></div>`;
+    const is = (q: string) => confirmsDelete(document.querySelector(q)!);
+    expect(is('#new span')).toBe(true);
+    expect(is('#old')).toBe(true);
+    for (const q of ['#cancel', '#archive', '#menu']) expect(is(q)).toBe(false);
   });
 });

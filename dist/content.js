@@ -4,6 +4,7 @@
   const FIRST_LIMITS = { max: 4e4, reach: Infinity };
   const LATER_LIMITS = { max: 8e3, reach: 2 };
   const FRAME_NAME = "chatgpt-side-window";
+  const OLD_FRAME_NAME = "chatgpt-side-window-old";
   async function request(name, args) {
     const reply = await chrome.runtime.sendMessage({ name, args });
     if (!reply.ok) throw new Error(reply.error);
@@ -19,6 +20,10 @@
   const stopButton = ['[data-testid="stop-button"]', 'button[aria-label^="Stop" i]'];
   const turn = ["[data-turn-key]", '[data-testid^="conversation-turn"]', "[data-turn]", "article"];
   const chatRow = ['[data-sidebar-archive-key]:has([data-sidebar-archive-chatgpt-id="{id}"])', '[data-sidebar-archive-chatgpt-id="{id}"]', 'nav a[href$="/c/{id}"]', 'aside a[href$="/c/{id}"]'];
+  const chatRowId = ["[data-sidebar-archive-chatgpt-id]", 'nav a[href*="/c/"]', 'aside a[href*="/c/"]'];
+  const chatRowWhole = ["[data-sidebar-archive-key]"];
+  const deleteConfirm = ['[data-testid="delete-conversation-confirm-button"]'];
+  const notice = ['[role="dialog"]', '[role="alertdialog"]'];
   const codeBlock = ["[data-chatgpt-copy-code]", '[data-markdown-copy="code-block"]', ".cm-editor"];
   const assistantMessage = ['[data-markdown-text-style="assistant-message"]', '[data-message-author-role="assistant"]'];
   const userMessage = ["[data-user-message-bubble]", '[data-message-author-role="user"]'];
@@ -28,6 +33,10 @@
     stopButton,
     turn,
     chatRow,
+    chatRowId,
+    chatRowWhole,
+    deleteConfirm,
+    notice,
     codeBlock,
     assistantMessage,
     userMessage
@@ -199,6 +208,21 @@
     return path.match(/\/c\/([0-9a-f]{8}-[0-9a-f-]{20,})/i)?.[1] ?? null;
   }
   const chatRows = (id) => /^[0-9a-f-]+$/i.test(id) ? selectors.chatRow.map((s) => s.replaceAll("{id}", id)) : [];
+  function chatOfRow(el) {
+    const ids = selectors.chatRowId.join(",");
+    const row = el.closest(ids) ?? el.closest(selectors.chatRowWhole.join(","))?.querySelector(ids);
+    const id = row?.getAttribute("data-sidebar-archive-chatgpt-id") ?? row?.getAttribute("href") ?? "";
+    return chatIdOf(id.includes("/") ? id : `/c/${id}`);
+  }
+  const DIALOG = '[role="dialog"], [role="alertdialog"]';
+  const inPopup = (el) => el.closest(`${DIALOG}, [role="menu"]`) !== null;
+  function confirmsDelete(el) {
+    if (el.closest(selectors.deleteConfirm.join(","))) return true;
+    const button = el.closest('button[type="submit"]');
+    return !!button?.closest(DIALOG) && /^delete( chat)?$/i.test(button.textContent?.trim() ?? "");
+  }
+  const TEMPORARY = "/?temporary-chat=true";
+  const isTemporary = (search) => new URLSearchParams(search).get("temporary-chat") === "true";
   const isVisible = (el) => {
     const r = el.getBoundingClientRect();
     return r.width > 5 && r.height > 5 && getComputedStyle(el).visibility !== "hidden";
@@ -214,6 +238,7 @@
     const area = (el) => el.getBoundingClientRect().width * el.getBoundingClientRect().height;
     return (low.length ? low : all).sort((a, b) => area(b) - area(a))[0] ?? null;
   }
+  const hasNotice = () => firstVisible(selectors.notice) !== null;
   const firstVisible = (list) => list.flatMap((s) => [...document.querySelectorAll(s)]).find(isVisible) ?? null;
   const isWriting = () => firstVisible(selectors.stopButton) !== null;
   function findSendButton() {
@@ -538,20 +563,25 @@
   }
   const GAP = "[...]";
   const SMALLEST_PIECE = 200;
+  const EARLIER_SHARE = 0.4;
   const squash$2 = (s) => s.replace(/\s+/g, "");
-  function fill(chat, highlight, doubt) {
+  function fill(chat, highlight, doubt, before) {
     return [
       `${DOUBT_LABEL} ${doubt}`,
       `It is about this part of a ChatGPT answer I am reading:
 "${highlight}"`,
+      ...before ? [`What I already asked you about this part, and your answers:
+
+${before}`] : [],
       ...chat ? [`The chat, for background:
 
 ${chat}`] : [],
       "Answer only my doubt from the first line, about the part I highlighted. Keep it short and simple."
     ].join("\n\n");
   }
-  function buildPrompt({ messages, index, highlight, doubt, position }, { max, reach }) {
+  function buildPrompt({ messages, index, highlight, doubt, position, earlier = [] }, { max, reach }) {
     const question = doubt.trim() || "Explain this simply.";
+    const before = tell(earlier, max * EARLIER_SHARE);
     const texts = /* @__PURE__ */ new Map();
     const render = () => {
       const parts = [];
@@ -562,7 +592,7 @@ ${chat}`] : [],
           parts.push(`${who}: ${text}`);
         } else if (parts.at(-1) !== GAP) parts.push(GAP);
       });
-      return fill(texts.size ? parts.join("\n\n") : "", highlight, question);
+      return fill(texts.size ? parts.join("\n\n") : "", highlight, question, before);
     };
     const add = (i, shorten) => {
       const text = messages[i]?.text ?? "";
@@ -583,6 +613,17 @@ ${chat}`] : [],
       }
     }
     return render();
+  }
+  function tell(earlier, room) {
+    let text = "";
+    for (const { question, answer } of [...earlier].reverse()) {
+      const next = `Me: ${question}
+
+ChatGPT: ${answer}${text && "\n\n"}${text}`;
+      if (next.length > room) return text || `${next.slice(0, room - GAP.length - 1)} ${GAP}`;
+      text = next;
+    }
+    return text;
   }
   function trimAnswer(answer, highlight, position, room) {
     const paragraphs = answer.split(/\n+/).filter((p) => p.trim());
@@ -733,6 +774,7 @@ ${chat}`] : [],
     return mark;
   }
   function saveMark(mark) {
+    if (!items.some((item) => item.mark === mark)) return;
     refresh();
     if (chatId) request("saveMark", { mainChatId: chatId, mark }).catch(report$1);
   }
@@ -795,19 +837,20 @@ ${chat}`] : [],
     });
   }
   let mainChatId = null;
-  let sideChatId = null;
   let layer = null;
   let ready = false;
+  let oldLayer = null;
+  let oldReady = false;
   let setup = Promise.resolve();
   const listeners = /* @__PURE__ */ new Map();
   function startSideChat() {
     onTabEvent((message) => {
-      if (message.event === "sideReady") ready = true;
-      if (message.event === "progress") listeners.get(message.progress.id)?.(message.progress);
-      if (message.event === "sideChat" && layer && message.id !== mainChatId) {
-        sideChatId = message.id;
-        saveLink();
+      if (message.event === "sideReady") {
+        if (message.old) oldReady = true;
+        else ready = true;
       }
+      if (message.event === "progress" && message.progress.kind === "answer") showFrame(false);
+      if (message.event === "progress") listeners.get(message.progress.id)?.(message.progress);
     });
     enterChat(chatIdOf(location.pathname));
     let path = location.pathname;
@@ -818,27 +861,19 @@ ${chat}`] : [],
       if (id === mainChatId) return;
       if (!mainChatId && id && layer) {
         mainChatId = id;
-        saveLink();
         nameChat(id);
       } else enterChat(id);
     }, 500);
   }
-  const saveLink = () => {
-    if (mainChatId && sideChatId) void request("saveLink", { mainChatId, sideChatId }).catch(console.error);
-  };
   function enterChat(id) {
     forgetUnfinished();
     listeners.clear();
     layer?.remove();
     layer = null;
+    closeOld();
     mainChatId = id;
-    sideChatId = null;
     showMarks(id);
-    setup = (async () => {
-      await request("reset", {});
-      const link = id ? await request("getLink", { mainChatId: id }) : null;
-      if (mainChatId === id) sideChatId ??= link;
-    })().catch((error) => console.error("[Side Window]", error));
+    setup = request("reset", {}).catch((error) => console.error("[Side Window]", error));
   }
   async function prepare() {
     const chat = mainChatId;
@@ -849,12 +884,21 @@ ${chat}`] : [],
     layer = el;
     el.innerHTML = `<div class="bar"><span class="title">ChatGPT</span><button type="button" aria-label="Hide ChatGPT">${ICONS.close}</button></div>`;
     el.querySelector("button").addEventListener("click", () => showFrame(false));
-    const frame2 = document.createElement("iframe");
-    frame2.name = FRAME_NAME;
-    frame2.title = "ChatGPT side chat";
-    frame2.src = new URL(sideChatId ? `/c/${sideChatId}` : "/", location.origin).href;
-    el.append(frame2);
+    addFrame(el, FRAME_NAME, TEMPORARY);
     showFrame(false);
+  }
+  function addFrame(el, name, path) {
+    const frame2 = document.createElement("iframe");
+    frame2.name = name;
+    frame2.title = "ChatGPT side chat";
+    frame2.inert = true;
+    frame2.src = new URL(path, location.origin).href;
+    el.append(frame2);
+  }
+  function closeOld() {
+    oldLayer?.remove();
+    oldLayer = null;
+    oldReady = false;
   }
   function showFrame(show) {
     layer?.classList.toggle("shown", show);
@@ -862,6 +906,7 @@ ${chat}`] : [],
     if (frame2) frame2.inert = !show;
     layer?.toggleAttribute("inert", !show);
   }
+  const canShowFrame = () => layer !== null;
   async function ask(doubt, onProgress) {
     listeners.set(doubt.id, onProgress);
     await prepare();
@@ -870,19 +915,34 @@ ${chat}`] : [],
       if (!ready && listeners.has(doubt.id)) onProgress({ kind: "problem", id: doubt.id, text: "ChatGPT is not loading. Check your connection." });
     }, 25e3);
   }
+  const LOST = "This answer was not saved, because the page was closed or changed before it was complete. Ask it again below.";
   async function readAgain(questions, wanted, onProgress) {
     const fail = (text) => wanted.forEach((id) => onProgress({ kind: "problem", id, text }));
+    const chat = mainChatId;
     try {
-      wanted.forEach((id) => listeners.set(id, onProgress));
-      await prepare();
-      if (!sideChatId) return fail("This answer could not be found in ChatGPT any more.");
-      const chat = mainChatId;
-      for (let waited = 0; !ready; waited += 100) {
-        if (chat !== mainChatId) return;
-        if (waited > 25e3) return fail("ChatGPT is not loading. Check your connection.");
+      const link = chat ? await request("getLink", { mainChatId: chat }) : null;
+      if (chat !== mainChatId) return;
+      if (!link) return fail(LOST);
+      const waiting = new Set(wanted);
+      wanted.forEach((id) => listeners.set(id, (progress) => {
+        onProgress(progress);
+        waiting.delete(id);
+        if (!waiting.size && oldLayer === el) closeOld();
+      }));
+      closeOld();
+      const el = mount("frame");
+      oldLayer = el;
+      el.toggleAttribute("inert", true);
+      addFrame(el, OLD_FRAME_NAME, `/c/${link}`);
+      for (let waited = 0; !oldReady; waited += 100) {
+        if (oldLayer !== el) return;
+        if (waited > 25e3) {
+          closeOld();
+          return fail("ChatGPT is not loading. Check your connection.");
+        }
         await new Promise((resolve) => setTimeout(resolve, 100));
       }
-      await request("read", { questions, wanted });
+      if (oldLayer === el) await request("read", { questions, wanted });
     } catch (error) {
       console.error("[Side Window]", error);
       fail("The extension was updated. Reload this page and try again.");
@@ -895,6 +955,13 @@ ${chat}`] : [],
   const receive = (progress) => {
     latest.set(progress.id, progress);
     views.get(progress.id)?.(progress);
+  };
+  const receiveFor = (mark) => (progress) => {
+    receive(progress);
+    const question = mark.questions.find((q) => q.id === progress.id);
+    if (!question || progress.kind !== "answer" || !progress.done) return;
+    question.answer = progress.nodes;
+    saveMark(mark);
   };
   function closeAnswer() {
     if (!bubble) return;
@@ -909,9 +976,17 @@ ${chat}`] : [],
     asked.clear();
     for (const [id, progress] of latest) if (progress.kind !== "answer" || !progress.done) latest.delete(id);
   }
-  function makeDoubt(selected, question) {
-    const about = { ...readChat(selected), highlight: selected.highlight, position: selected.position, doubt: question.text };
-    return { id: question.id, first: buildPrompt(about, FIRST_LIMITS), later: question.quote ? buildPrompt(about, LATER_LIMITS) : question.text };
+  function makeDoubt(selected, mark, question) {
+    const before = mark.questions.slice(0, mark.questions.indexOf(question));
+    const earlier = before.flatMap(({ text, answer }) => answer ? [{ question: text, answer: plainText(answer).trim() }] : []);
+    const about = { ...readChat(selected), highlight: selected.highlight, position: selected.position, doubt: question.text, earlier };
+    const after = before.at(-1)?.id;
+    return {
+      id: question.id,
+      first: buildPrompt(about, FIRST_LIMITS),
+      later: buildPrompt(about, LATER_LIMITS),
+      ...after && !question.quote ? { follow: { after, words: question.text } } : {}
+    };
   }
   function openAnswer(selected, text) {
     const mark = addMark(selected);
@@ -920,8 +995,14 @@ ${chat}`] : [],
   function openMark(mark, selected) {
     const { showTurn } = openBubble(mark, selected, mark.questions[0]?.text ?? "");
     mark.questions.forEach((question, i) => showTurn(question, i > 0));
-    const missing = mark.questions.map((q) => q.id).filter((id) => !asked.has(id) && latest.get(id)?.kind !== "answer");
-    if (missing.length) void readAgain(allQuestions(), missing, receive);
+    const missing = mark.questions.map((q) => q.id).filter((id) => !asked.has(id) && !knownAnswer(mark, id));
+    if (missing.length) void readAgain(allQuestions(), missing, receiveFor(mark));
+  }
+  function knownAnswer(mark, id) {
+    const heard = latest.get(id);
+    if (heard && (heard.kind === "answer" || asked.has(id))) return heard;
+    const nodes = mark.questions.find((q) => q.id === id)?.answer;
+    return nodes && { kind: "answer", id, nodes, done: true };
   }
   function openBubble(mark, selected, title) {
     closeAnswer();
@@ -964,11 +1045,11 @@ ${chat}`] : [],
         open2.className = "link";
         open2.textContent = "Show ChatGPT";
         open2.addEventListener("click", () => showFrame(true));
-        turn2.replaceChildren(note, open2);
+        turn2.replaceChildren(note, ...canShowFrame() ? [open2] : []);
       };
       views.set(question.id, show);
-      const known = latest.get(question.id);
-      if (known && (known.kind === "answer" || asked.has(question.id))) show(known);
+      const known = knownAnswer(mark, question.id);
+      if (known) show(known);
     };
     const askNow = (text, highlight) => {
       const quote = highlight?.replace(/\s+/g, "").slice(0, 40);
@@ -980,7 +1061,7 @@ ${chat}`] : [],
       if (!quote) requestAnimationFrame(() => {
         body.scrollTop = body.scrollHeight;
       });
-      ask(makeDoubt(selected, question), receive).catch((error) => {
+      ask(makeDoubt(selected, mark, question), receiveFor(mark)).catch((error) => {
         console.error("[Side Window]", error);
         receive({ kind: "problem", id: question.id, text: "The extension was updated. Reload this page and ask again." });
       });
@@ -1119,6 +1200,35 @@ ${chat}`] : [],
     window.addEventListener("scroll", move, { capture: true, passive: true });
     window.addEventListener("resize", move);
   }
+  const sleep$2 = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
+  const isListed = (id) => chatRows(id).some((row) => document.querySelector(row) !== null);
+  const isOpen = (id) => chatIdOf(location.pathname) === id;
+  function forgetDeletedChats() {
+    let about = null;
+    const notice2 = (event) => {
+      const el = event.target;
+      if (!(el instanceof Element) || isOurs(el) || inPopup(el)) return;
+      about = chatOfRow(el) ?? chatIdOf(location.pathname);
+    };
+    for (const type of ["pointerdown", "contextmenu", "keydown"]) window.addEventListener(type, notice2, true);
+    window.addEventListener("click", (event) => {
+      if (about && event.target instanceof Element && confirmsDelete(event.target)) {
+        forgetOnceGone(about).catch((error) => console.error("[Side Window]", error));
+      }
+    }, true);
+  }
+  async function forgetOnceGone(id) {
+    const listed = isListed(id), open2 = isOpen(id);
+    if (!listed && !open2) return;
+    const isGone = () => !isListed(id) && !isOpen(id);
+    for (let gone = 0, waited = 0; waited < 15e3; waited += 250) {
+      await sleep$2(250);
+      gone = isGone() ? gone + 1 : 0;
+      if (gone < 12) continue;
+      await request("forgetChat", { mainChatId: id });
+      return;
+    }
+  }
   function hideSideChats() {
     const sheet = new CSSStyleSheet();
     document.adoptedStyleSheets.push(sheet);
@@ -1243,6 +1353,8 @@ ${chat}`] : [],
     let ours = "";
     let detail = "";
     let warned = false;
+    let escapes = 0;
+    let blocked = false;
     const warn = async (text) => {
       if (!warned) {
         warned = true;
@@ -1257,15 +1369,21 @@ ${chat}`] : [],
         if (waited > 2e4) await warn("ChatGPT needs your attention, for example to log in.");
         continue;
       }
-      const prompt = location.pathname.includes("/c/") ? doubt.later : doubt.first;
+      if (!worked && escapes < 3 && hasNotice()) {
+        escapes++;
+        document.activeElement?.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", code: "Escape", keyCode: 27, bubbles: true, cancelable: true }));
+        await sleep$1(700);
+        continue;
+      }
+      const prompt = !worked ? doubt.first : doubt.follow && answered.has(doubt.follow.after) ? doubt.follow.words : doubt.later;
       const text = squash(readBox(box));
       if (text && (text === ours || text === squash(prompt))) {
         if (isWriting()) continue;
         const before = { question: findQuestion(prompt), answer: JSON.stringify(newestAnswer()) };
-        const isNew = !location.pathname.includes("/c/");
         if (await send(text)) {
+          if (!worked) void hideThisChat();
           worked = true;
-          if (isNew) void hideThisChat();
+          answered.add(doubt.id);
           return () => passAnswer(doubt.id, prompt, before);
         }
         await problem(doubt.id, "ChatGPT did not accept the message.");
@@ -1279,6 +1397,12 @@ ${chat}`] : [],
         const shown = squash(readBox(findPromptBox() ?? box));
         if (shown.length >= squash(prompt).length * 0.9) ours = shown;
         await sleep$1(250);
+      } else if (hasNotice()) {
+        blocked = true;
+        await warn("ChatGPT is showing a message first. Click Show ChatGPT and close it. Your doubt will then be asked.");
+      } else if (blocked) {
+        blocked = false;
+        tries = 0;
       } else {
         await problem(doubt.id, `Your doubt could not be typed into ChatGPT. (${detail})`);
         return void 0;
@@ -1289,7 +1413,7 @@ ${chat}`] : [],
   async function hideThisChat() {
     for (let waited = 0; waited < 6e4; waited += 100) {
       const id = chatIdOf(location.pathname);
-      if (id) {
+      if (id && !isTemporary(location.search)) {
         await request("hideChat", { id }).catch(console.error);
         return;
       }
@@ -1297,6 +1421,7 @@ ${chat}`] : [],
     }
   }
   let worked = false;
+  const answered = /* @__PURE__ */ new Set();
   function isReady(box, waited) {
     if (worked) return true;
     if (document.readyState === "complete" && waited > 5e3) return true;
@@ -1317,7 +1442,7 @@ ${chat}`] : [],
       const found = question !== null && question !== before.question;
       asked2 ||= found;
       let nodes = found ? answerAfter(question) : [];
-      if (asked2 && !found) {
+      if (!found && (asked2 || before.answer === "[]")) {
         const newest = newestAnswer();
         const start = last && squash(plainText(JSON.parse(last))).slice(0, 40);
         if (last ? squash(plainText(newest)).startsWith(start) : JSON.stringify(newest) !== before.answer) nodes = newest;
@@ -1408,22 +1533,12 @@ ${chat}`] : [],
       await sleep(250);
     }
   }
-  function trackChatId() {
-    let last = null;
-    setInterval(() => {
-      const id = chatIdOf(location.pathname);
-      if (!id || id === last) return;
-      last = id;
-      request("sideChat", { id }).catch(() => {
-        last = null;
-      });
-    }, 400);
-  }
   const report = (error) => console.error("[Side Window]", error);
   if (window === window.top) {
     guardKeyboard();
     startAskButton();
     hideSideChats();
+    forgetDeletedChats();
     startMarks();
     startSideChat();
     watchForUpdate();
@@ -1431,10 +1546,14 @@ ${chat}`] : [],
     stayQuiet();
     onTabEvent((message) => {
       if (message.event === "doubt") askWaiting().catch(report);
+    });
+    request("sideReady", { old: false }).catch(report);
+    askWaiting().catch(report);
+  } else if (window.name === OLD_FRAME_NAME) {
+    stayQuiet();
+    onTabEvent((message) => {
       if (message.event === "read") readAnswers(message.questions, message.wanted).catch(report);
     });
-    request("sideReady", {}).catch(report);
-    trackChatId();
-    askWaiting().catch(report);
+    request("sideReady", { old: true }).catch(report);
   }
 })();

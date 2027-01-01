@@ -1,5 +1,5 @@
 // An answer travels from the hidden side chat to the bubble as plain data, never as HTML,
-// so nothing in it can run on the page. It is shown and then forgotten, never stored.
+// so nothing in it can run on the page. It is kept only in this browser.
 export type AnswerNode = string | { tag: string; href?: string; children: AnswerNode[] };
 
 const TEXT_TAGS = new Set(['p', 'br', 'hr', 'ul', 'ol', 'li', 'strong', 'b', 'em', 'i', 'del', 'sup', 'sub', 'code', 'pre',

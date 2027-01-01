@@ -21,14 +21,13 @@ export const firstDoubt = (tabId: number) => inOrder(async () => (await readQueu
 export const dropDoubt = (tabId: number) => inOrder(async () => writeQueue(tabId, (await readQueue(tabId)).slice(1)));
 export const clearDoubts = (tabId: number) => inOrder(() => chrome.storage.session.remove(queueKey(tabId)));
 
+// The side chats of each main chat from before version 1.2. New side chats are temporary and have no lasting ID.
 async function readLinks(): Promise<Record<string, string>> {
   return ((await chrome.storage.local.get('sideChats')).sideChats as Record<string, string> | undefined) ?? {};
 }
 export const getLink = (mainChatId: string) => inOrder(async () => (await readLinks())[mainChatId] ?? null);
-export const saveLink = (mainChatId: string, sideChatId: string) =>
-  inOrder(async () => chrome.storage.local.set({ sideChats: { ...(await readLinks()), [mainChatId]: sideChatId } }));
 
-// The chats the extension started itself. They are hidden in ChatGPT's list of chats.
+// Ordinary chats the extension started itself. They are hidden in ChatGPT's list of chats.
 async function readHidden(): Promise<string[]> {
   const hidden = (await chrome.storage.local.get('hidden')).hidden as string[] | undefined;
   return hidden ?? Object.values(await readLinks()); // chats from before this list existed
@@ -51,4 +50,12 @@ export const dropMark = (mainChatId: string, id: string) => inOrder(async () => 
   const others = (await readMarks(mainChatId)).filter((m) => m.id !== id);
   if (others.length) await chrome.storage.local.set({ [marksKey(mainChatId)]: others });
   else await chrome.storage.local.remove(marksKey(mainChatId));
+});
+
+/** The main chat was deleted, so everything saved about it goes too. */
+export const forgetChat = (mainChatId: string) => inOrder(async () => {
+  const hidden = await readHidden();
+  const { [mainChatId]: _gone, ...sideChats } = await readLinks();
+  await chrome.storage.local.set({ sideChats, hidden }); // `hidden` may have been derived from the links
+  await chrome.storage.local.remove(marksKey(mainChatId));
 });

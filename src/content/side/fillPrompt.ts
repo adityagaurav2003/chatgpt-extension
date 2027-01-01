@@ -2,7 +2,7 @@ import { request } from '../../shared/messages';
 import type { Doubt } from '../../shared/types';
 import { plainText } from '../../shared/answer';
 import { withFocus } from './stayQuiet';
-import { answerAfter, chatIdOf, describePage, findPromptBox, findQuestion, findSendButton, isWriting, newestAnswer, readBox, userMessages } from '../page';
+import { answerAfter, chatIdOf, describePage, findPromptBox, findQuestion, findSendButton, hasNotice, isTemporary, isWriting, newestAnswer, readBox, userMessages } from '../page';
 
 const CHUNK = 2000;
 const sleep = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
@@ -91,6 +91,8 @@ async function deliver(doubt: Doubt): Promise<(() => Promise<void>) | undefined>
   let ours = ''; // what the box showed after we filled it, as the editor may tidy the text
   let detail = '';
   let warned = false;
+  let escapes = 0;
+  let blocked = false;
   const warn = async (text: string) => { if (!warned) { warned = true; await problem(doubt.id, text); } };
 
   while (Date.now() - started < 10 * 60_000) { // long enough to log in, or to finish a long answer
@@ -101,16 +103,22 @@ async function deliver(doubt: Doubt): Promise<(() => Promise<void>) | undefined>
       if (waited > 20_000) await warn('ChatGPT needs your attention, for example to log in.');
       continue;
     }
-    // Decided on every try, because a deleted side chat turns into an empty one.
-    const prompt = location.pathname.includes('/c/') ? doubt.later : doubt.first;
+    // Before someone's first temporary chat, ChatGPT explains what that is. Close it, as it covers the box.
+    if (!worked && escapes < 3 && hasNotice()) {
+      escapes++;
+      document.activeElement?.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', code: 'Escape', keyCode: 27, bubbles: true, cancelable: true }));
+      await sleep(700);
+      continue;
+    }
+    const prompt = !worked ? doubt.first : doubt.follow && answered.has(doubt.follow.after) ? doubt.follow.words : doubt.later;
     const text = squash(readBox(box));
     if (text && (text === ours || text === squash(prompt))) {
       if (isWriting()) continue; // wait for the previous answer
       const before = { question: findQuestion(prompt), answer: JSON.stringify(newestAnswer()) };
-      const isNew = !location.pathname.includes('/c/');
       if (await send(text)) {
+        if (!worked) void hideThisChat();
         worked = true;
-        if (isNew) void hideThisChat();
+        answered.add(doubt.id);
         return () => passAnswer(doubt.id, prompt, before);
       }
       await problem(doubt.id, 'ChatGPT did not accept the message.');
@@ -124,6 +132,12 @@ async function deliver(doubt: Doubt): Promise<(() => Promise<void>) | undefined>
       const shown = squash(readBox(findPromptBox() ?? box));
       if (shown.length >= squash(prompt).length * 0.9) ours = shown;
       await sleep(250); // the page may still redraw and empty the box
+    } else if (hasNotice()) {
+      blocked = true;
+      await warn('ChatGPT is showing a message first. Click Show ChatGPT and close it. Your doubt will then be asked.');
+    } else if (blocked) {
+      blocked = false; // the message was closed, so try again
+      tries = 0;
     } else {
       await problem(doubt.id, `Your doubt could not be typed into ChatGPT. (${detail})`);
       return undefined;
@@ -132,17 +146,18 @@ async function deliver(doubt: Doubt): Promise<(() => Promise<void>) | undefined>
   return undefined;
 }
 
-/** The doubt started a new chat, so it is ours: hide it in the list of chats as soon as it has an ID. */
+/** If ChatGPT made an ordinary chat after all, for example in accounts without temporary chats, at least hide it in the list here. */
 async function hideThisChat(): Promise<void> {
   for (let waited = 0; waited < 60_000; waited += 100) {
     const id = chatIdOf(location.pathname);
-    if (id) { await request('hideChat', { id }).catch(console.error); return; }
+    if (id && !isTemporary(location.search)) { await request('hideChat', { id }).catch(console.error); return; }
     await sleep(100);
   }
 }
 
 /** The rich editor appears only once the page works. An old chat must also have loaded its messages. */
-let worked = false; // a doubt was already sent from this page
+let worked = false; // a doubt was already sent from this page, which always starts with an empty chat
+const answered = new Set<string>(); // the questions this side chat knows
 function isReady(box: HTMLElement, waited: number): boolean {
   if (worked) return true;
   if (document.readyState === 'complete' && waited > 5000) return true;
@@ -166,8 +181,8 @@ async function passAnswer(id: string, prompt: string, before: Before): Promise<v
     const found = question !== null && question !== before.question;
     asked ||= found;
     let nodes = found ? answerAfter(question) : [];
-    if (asked && !found) {
-      // The question is gone from the page. Go on only if this is clearly the answer to it.
+    if (!found && (asked || before.answer === '[]')) {
+      // The question is gone from the page, or a long answer pushed it away before we saw it. Go on only if this is clearly the answer to it.
       const newest = newestAnswer();
       const start = last && squash(plainText(JSON.parse(last))).slice(0, 40);
       if (last ? squash(plainText(newest)).startsWith(start) : JSON.stringify(newest) !== before.answer) nodes = newest;

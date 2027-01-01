@@ -74,3 +74,24 @@ describe('the rest of the chat', () => {
     expect(present(buildPrompt(inChat, all(1700)))).toContain(4);
   });
 });
+
+describe('earlier questions about the same part', () => {
+  const earlier = [{ question: 'what is x?', answer: 'X is a number.' }, { question: 'and y?', answer: 'Y is too.' }];
+  it('are sent in order, before the chat', () => {
+    const p = buildPrompt({ ...base, earlier }, all(12000));
+    const places = ['what is x?', 'X is a number.', 'and y?', 'Y is too.', 'The chat, for background'].map((s) => p.indexOf(s));
+    expect(places.every((at, i) => at > (places[i - 1] ?? 0))).toBe(true);
+    expect(p.startsWith('My doubt: why?')).toBe(true);
+  });
+  it('are shortened from the oldest when they are long, and never break the limit', () => {
+    const long = Array.from({ length: 9 }, (_, i) => ({ question: `q${i}-`, answer: `a${i}- ${'z'.repeat(1500)}` }));
+    const p = buildPrompt({ ...base, earlier: long }, all(8000));
+    expect(p.length).toBeLessThanOrEqual(8000);
+    expect(p).toContain('q8-');
+    expect(p).not.toContain('q0-');
+    expect(p).toContain('Paragraph 10 ');
+  });
+  it('are left out when there are none', () => {
+    expect(buildPrompt({ ...base, earlier: [] }, all(12000))).toBe(buildPrompt(base, all(12000)));
+  });
+});

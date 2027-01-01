@@ -99,6 +99,28 @@ export function chatIdOf(path: string): string | null {
 /** The rows of a chat in the list on the left. One selector each, so that an outdated one does no harm. */
 export const chatRows = (id: string) => (/^[0-9a-f-]+$/i.test(id) ? selectors.chatRow.map((s) => s.replaceAll('{id}', id)) : []);
 
+/** The chat that a click in the list on the left was about, or null. */
+export function chatOfRow(el: Element): string | null {
+  const ids = selectors.chatRowId.join(',');
+  const row = el.closest(ids) ?? el.closest(selectors.chatRowWhole.join(','))?.querySelector(ids);
+  const id = row?.getAttribute('data-sidebar-archive-chatgpt-id') ?? row?.getAttribute('href') ?? '';
+  return chatIdOf(id.includes('/') ? id : `/c/${id}`);
+}
+
+const DIALOG = '[role="dialog"], [role="alertdialog"]';
+export const inPopup = (el: Element) => el.closest(`${DIALOG}, [role="menu"]`) !== null;
+
+/** Whether this click confirms that a chat is deleted for good. */
+export function confirmsDelete(el: Element): boolean {
+  if (el.closest(selectors.deleteConfirm.join(','))) return true;
+  const button = el.closest('button[type="submit"]');
+  return !!button?.closest(DIALOG) && /^delete( chat)?$/i.test(button.textContent?.trim() ?? '');
+}
+
+/** ChatGPT does not save a temporary chat or list it anywhere. */
+export const TEMPORARY = '/?temporary-chat=true';
+export const isTemporary = (search: string) => new URLSearchParams(search).get('temporary-chat') === 'true';
+
 const isVisible = (el: Element) => {
   const r = el.getBoundingClientRect();
   return r.width > 5 && r.height > 5 && getComputedStyle(el).visibility !== 'hidden';
@@ -116,6 +138,9 @@ export function findPromptBox(): HTMLElement | null {
   const area = (el: Element) => el.getBoundingClientRect().width * el.getBoundingClientRect().height;
   return (low.length ? low : all).sort((a, b) => area(b) - area(a))[0] ?? null;
 }
+
+/** A message of ChatGPT that lies over the page, such as the one shown before the first temporary chat. */
+export const hasNotice = () => firstVisible(selectors.notice) !== null;
 
 const firstVisible = (list: string[]) =>
   list.flatMap((s) => [...document.querySelectorAll<HTMLElement>(s)]).find(isVisible) ?? null;

@@ -15,7 +15,7 @@ Highlight the text you do not understand, click Ask Side Window, and type your q
 - No extra account and no API key
 
 Good to know:
-- Questions are sent automatically from your own ChatGPT account. They count towards your message limit and are kept in a separate chat in your chat list.
+- Questions are sent automatically from your own ChatGPT account. They count towards your message limit and are asked in a Temporary Chat, so they do not fill up your chat list.
 - Your first question also sends the text of the open chat, so the reply fits what you are reading.
 - You need to be logged in to ChatGPT.
 
@@ -33,7 +33,7 @@ Single purpose:
 Lets the user highlight text in a ChatGPT answer, ask a question about it, and read the reply in a bubble on the same page.
 
 Why "storage" is needed:
-Remembers which question chat belongs to which main chat and which text the user asked about, so the marks can be shown again. It also briefly holds a question until it has been sent.
+Remembers which text the user asked about, the questions and the replies, so the marks can be opened again. It also briefly holds a question until it has been sent.
 
 Why host access to chatgpt.com is needed:
 The extension works only on chatgpt.com. It reads the highlighted text and the open chat, sends the user's question through the ChatGPT page, and shows the reply in the bubble.
@@ -56,4 +56,4 @@ Regions: All
 1. Log in to chatgpt.com with any account and open a chat that has an answer.
 2. Highlight some text in the answer and click the Ask Side Window button that appears.
 3. Type a question and press Enter. The reply appears in the bubble.
-The question is sent in a separate chat, using a hidden chatgpt.com frame inside the same page.
+The question is sent in a separate Temporary Chat, using a hidden chatgpt.com frame inside the same page.

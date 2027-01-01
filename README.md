@@ -55,9 +55,10 @@ Don't delete the unzipped folder. Chrome needs it.
 ## Good to know
 
 - Your doubts are sent from your ChatGPT account and count towards your message limit.
-- They are kept in a separate chat in your ChatGPT account. The extension hides
-  that chat in the list on the left, but you still see it on your phone or
-  without the extension. If you delete it, your saved answers are gone.
+- They are asked in a ChatGPT Temporary Chat, so they do not fill up your chat
+  list on any device.
+- The answers are saved only in the browser where you asked. If you remove the
+  extension, they are gone.
 - The chat you are reading is sent along with your doubt, so the answer fits.
 - The extension sends doubts and reads replies automatically. OpenAI's
   [terms](https://openai.com/policies/terms-of-use/) restrict automated
@@ -65,7 +66,7 @@ Don't delete the unzipped folder. Chrome needs it.
 
 ## Privacy
 
-No server and no tracking. Your marks and questions are saved only in your
+No server and no tracking. Your marks, questions and their answers are saved only in your
 browser. The extension never reads your password.
 [Full privacy policy](store/privacy-policy.txt)
 

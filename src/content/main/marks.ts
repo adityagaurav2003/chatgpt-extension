@@ -69,6 +69,7 @@ export function addMark({ range, answerElement }: PageSelection): Mark {
 }
 
 export function saveMark(mark: Mark): void {
+  if (!items.some((item) => item.mark === mark)) return; // removed, or of another chat
   refresh();
   if (chatId) request('saveMark', { mainChatId: chatId, mark }).catch(report);
 }

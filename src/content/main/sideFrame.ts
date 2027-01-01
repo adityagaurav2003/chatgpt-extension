@@ -1,28 +1,28 @@
 // The hidden side chat: the real ChatGPT site in an invisible frame on this page.
+// It is a temporary chat, so ChatGPT does not save it or list it on any device.
 // It is shown only when ChatGPT needs the user, for example to log in.
-import { FRAME_NAME } from '../../shared/config';
+import { FRAME_NAME, OLD_FRAME_NAME } from '../../shared/config';
 import { onTabEvent, request } from '../../shared/messages';
 import type { Doubt, Progress, Question } from '../../shared/types';
-import { chatIdOf } from '../page';
+import { chatIdOf, TEMPORARY } from '../page';
 import { ICONS, mount } from '../ui';
 import { forgetUnfinished } from './answerBubble';
 import { nameChat, showMarks } from './marks';
 
 let mainChatId: string | null = null;
-let sideChatId: string | null = null;
 let layer: HTMLElement | null = null;
 let ready = false;
+/** A side chat from before version 1.2, loaded only to read its answers. */
+let oldLayer: HTMLElement | null = null;
+let oldReady = false;
 let setup: Promise<unknown> = Promise.resolve();
 const listeners = new Map<string, (progress: Progress) => void>();
 
 export function startSideChat(): void {
   onTabEvent((message) => {
-    if (message.event === 'sideReady') ready = true;
+    if (message.event === 'sideReady') { if (message.old) oldReady = true; else ready = true; }
+    if (message.event === 'progress' && message.progress.kind === 'answer') showFrame(false); // no longer needed
     if (message.event === 'progress') listeners.get(message.progress.id)?.(message.progress);
-    if (message.event === 'sideChat' && layer && message.id !== mainChatId) {
-      sideChatId = message.id;
-      saveLink();
-    }
   });
   enterChat(chatIdOf(location.pathname));
   // ChatGPT changes chats without reloading the page.
@@ -32,28 +32,21 @@ export function startSideChat(): void {
     path = location.pathname;
     const id = chatIdOf(path);
     if (id === mainChatId) return;
-    if (!mainChatId && id && layer) { mainChatId = id; saveLink(); nameChat(id); } // a new chat just got its ID
+    if (!mainChatId && id && layer) { mainChatId = id; nameChat(id); } // a new chat just got its ID
     else enterChat(id);
   }, 500);
 }
-
-const saveLink = () => {
-  if (mainChatId && sideChatId) void request('saveLink', { mainChatId, sideChatId }).catch(console.error);
-};
 
 function enterChat(id: string | null): void {
   forgetUnfinished();
   listeners.clear();
   layer?.remove();
   layer = null;
+  closeOld();
   mainChatId = id;
-  sideChatId = null;
   showMarks(id);
-  setup = (async () => {
-    await request('reset', {}); // drop doubts that were waiting for the old side chat
-    const link = id ? await request('getLink', { mainChatId: id }) : null;
-    if (mainChatId === id) sideChatId ??= link;
-  })().catch((error) => console.error('[Side Window]', error));
+  // Drop doubts that were waiting for the side chat of the other chat.
+  setup = request('reset', {}).catch((error) => console.error('[Side Window]', error));
 }
 
 /** Loads the hidden side chat. Called when text is highlighted, so it is ready sooner. */
@@ -66,12 +59,23 @@ export async function prepare(): Promise<void> {
   layer = el;
   el.innerHTML = `<div class="bar"><span class="title">ChatGPT</span><button type="button" aria-label="Hide ChatGPT">${ICONS.close}</button></div>`;
   el.querySelector('button')!.addEventListener('click', () => showFrame(false));
-  const frame = document.createElement('iframe');
-  frame.name = FRAME_NAME;
-  frame.title = 'ChatGPT side chat';
-  frame.src = new URL(sideChatId ? `/c/${sideChatId}` : '/', location.origin).href;
-  el.append(frame);
+  addFrame(el, FRAME_NAME, TEMPORARY);
   showFrame(false);
+}
+
+function addFrame(el: HTMLElement, name: string, path: string): void {
+  const frame = document.createElement('iframe');
+  frame.name = name;
+  frame.title = 'ChatGPT side chat';
+  frame.inert = true;
+  frame.src = new URL(path, location.origin).href;
+  el.append(frame);
+}
+
+function closeOld(): void {
+  oldLayer?.remove();
+  oldLayer = null;
+  oldReady = false;
 }
 
 /** While hidden the frame is inert, so ChatGPT cannot take the focus from the user's typing. */
@@ -82,6 +86,8 @@ export function showFrame(show: boolean): void {
   layer?.toggleAttribute('inert', !show);
 }
 
+export const canShowFrame = () => layer !== null;
+
 export async function ask(doubt: Doubt, onProgress: (progress: Progress) => void): Promise<void> {
   listeners.set(doubt.id, onProgress);
   await prepare();
@@ -91,20 +97,36 @@ export async function ask(doubt: Doubt, onProgress: (progress: Progress) => void
   }, 25_000);
 }
 
-/** Reads earlier answers from the side chat. `questions` are all questions asked there, `wanted` the IDs to read. */
+const LOST = 'This answer was not saved, because the page was closed or changed before it was complete. Ask it again below.';
+
+/**
+ * Reads answers that are not saved from the side chat that was used before version 1.2, if there is one.
+ * `questions` are all questions of this chat, `wanted` the IDs to read.
+ */
 export async function readAgain(questions: Question[], wanted: string[], onProgress: (progress: Progress) => void): Promise<void> {
   const fail = (text: string) => wanted.forEach((id) => onProgress({ kind: 'problem', id, text }));
+  const chat = mainChatId;
   try {
-    wanted.forEach((id) => listeners.set(id, onProgress));
-    await prepare();
-    if (!sideChatId) return fail('This answer could not be found in ChatGPT any more.');
-    const chat = mainChatId;
-    for (let waited = 0; !ready; waited += 100) {
-      if (chat !== mainChatId) return;
-      if (waited > 25_000) return fail('ChatGPT is not loading. Check your connection.');
+    const link = chat ? await request('getLink', { mainChatId: chat }) : null;
+    if (chat !== mainChatId) return;
+    if (!link) return fail(LOST);
+    const waiting = new Set(wanted);
+    wanted.forEach((id) => listeners.set(id, (progress) => {
+      onProgress(progress);
+      waiting.delete(id);
+      if (!waiting.size && oldLayer === el) closeOld();
+    }));
+    closeOld();
+    const el = mount('frame');
+    oldLayer = el;
+    el.toggleAttribute('inert', true);
+    addFrame(el, OLD_FRAME_NAME, `/c/${link}`);
+    for (let waited = 0; !oldReady; waited += 100) {
+      if (oldLayer !== el) return;
+      if (waited > 25_000) { closeOld(); return fail('ChatGPT is not loading. Check your connection.'); }
       await new Promise((resolve) => setTimeout(resolve, 100));
     }
-    await request('read', { questions, wanted });
+    if (oldLayer === el) await request('read', { questions, wanted });
   } catch (error) {
     console.error('[Side Window]', error);
     fail('The extension was updated. Reload this page and try again.');

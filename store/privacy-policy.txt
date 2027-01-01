@@ -1,6 +1,6 @@
 Privacy policy for Side Window for ChatGPT
 
-Last updated: 26 December 2026
+Last updated: 2 January 2027
 
 Side Window for ChatGPT is a browser extension that lets you highlight text in a ChatGPT answer, ask a question about it, and read the reply in a small bubble on the same page. It is an independent project and is not made or endorsed by OpenAI.
 
@@ -8,15 +8,15 @@ What the extension reads
 The extension works only on chatgpt.com. When you ask a question, it reads the text you highlighted, the question you typed, and messages from the chat you have open. It then reads ChatGPT's reply so it can show it in the bubble.
 
 Where that text goes
-Your question, the highlighted text and the chat messages are sent to ChatGPT, through the chatgpt.com page and your own ChatGPT account, in a separate chat. The first question can include the whole chat, up to about 40,000 characters. Later questions normally include only nearby messages. OpenAI handles this text under its own privacy policy.
+Your question, the highlighted text and the chat messages are sent to ChatGPT, through the chatgpt.com page and your own ChatGPT account, in a separate Temporary Chat, which ChatGPT does not add to your chat list. The first question can include the whole chat, up to about 40,000 characters. Later questions normally include only nearby messages. OpenAI handles this text under its own privacy policy.
 
 The developer does not receive any of it. The extension has no server, no analytics, no advertising and no tracking.
 
 What is stored in your browser
-- The IDs of your chats, so that each chat can be matched with its question chat. They stay in your browser until you remove the extension.
-- The places you asked about: the text you highlighted, a few words around it, and your questions, so the marks can be shown again. Each stays until you remove its mark or the extension.
+- The places you asked about: the ID of the chat, the text you highlighted, a few words around it, your questions and ChatGPT's replies to them, so the marks can be opened again. Each stays until you remove its mark or the extension. When you delete the chat on chatgpt.com in this browser, the extension tries to delete them too.
+- The IDs of question chats made by versions before 1.2, or made because your account has no Temporary Chats, so they can be hidden in your chat list and, for the older ones, their replies can be read.
 - A question waiting to be sent, with its chat text. It is held in temporary browser memory and removed once it has been sent, or when you close the tab or the browser.
-ChatGPT's replies are shown on screen and are not stored by the extension.
+All of this stays in your browser.
 
 What the extension does not do
 - It does not read your ChatGPT password, cookies or login tokens.
@@ -24,7 +24,7 @@ What the extension does not do
 - It does not use your data for anything except answering your questions.
 
 How to delete your data
-Open a mark and click the bin to delete that mark. Remove the extension to delete everything it stored. Chats it created stay in your ChatGPT account, where you can delete them.
+Open a mark and click the bin to delete that mark. Remove the extension to delete everything it stored. Question chats made by versions before 1.2 stay in your ChatGPT account, where you can delete them.
 
 Limited Use
 The use of information received by this extension follows the Chrome Web Store User Data Policy, including the Limited Use requirements.
