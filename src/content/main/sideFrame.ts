@@ -1,10 +1,11 @@
-// The hidden side chat: the real ChatGPT site in an invisible frame on this page.
-// It is a temporary chat, so ChatGPT does not save it or list it on any device.
-// It is shown only when ChatGPT needs the user, for example to log in.
+// The hidden side chat: the real site in an invisible frame on this page.
+// It is a temporary chat, so the site does not save it or list it on any device.
+// It is shown only when the site needs the user, for example to log in.
 import { FRAME_NAME, OLD_FRAME_NAME } from '../../shared/config';
 import { onTabEvent, request } from '../../shared/messages';
 import type { Doubt, Progress, Question } from '../../shared/types';
-import { chatIdOf, TEMPORARY } from '../page';
+import { chatIdOf } from '../page';
+import { site } from '../site';
 import { ICONS, mount } from '../ui';
 import { forgetUnfinished } from './answerBubble';
 import { nameChat, showMarks } from './marks';
@@ -25,7 +26,7 @@ export function startSideChat(): void {
     if (message.event === 'progress') listeners.get(message.progress.id)?.(message.progress);
   });
   enterChat(chatIdOf(location.pathname));
-  // ChatGPT changes chats without reloading the page.
+  // The site changes chats without reloading the page.
   let path = location.pathname;
   setInterval(() => {
     if (location.pathname === path) return;
@@ -57,16 +58,16 @@ export async function prepare(): Promise<void> {
   ready = false;
   const el = mount('frame');
   layer = el;
-  el.innerHTML = `<div class="bar"><span class="title">ChatGPT</span><button type="button" aria-label="Hide ChatGPT">${ICONS.close}</button></div>`;
+  el.innerHTML = `<div class="bar"><span class="title">${site.name}</span><button type="button" aria-label="Hide ${site.name}">${ICONS.close}</button></div>`;
   el.querySelector('button')!.addEventListener('click', () => showFrame(false));
-  addFrame(el, FRAME_NAME, TEMPORARY);
+  addFrame(el, FRAME_NAME, site.temporary);
   showFrame(false);
 }
 
 function addFrame(el: HTMLElement, name: string, path: string): void {
   const frame = document.createElement('iframe');
   frame.name = name;
-  frame.title = 'ChatGPT side chat';
+  frame.title = `${site.name} side chat`;
   frame.inert = true;
   frame.src = new URL(path, location.origin).href;
   el.append(frame);
@@ -78,7 +79,7 @@ function closeOld(): void {
   oldReady = false;
 }
 
-/** While hidden the frame is inert, so ChatGPT cannot take the focus from the user's typing. */
+/** While hidden the frame is inert, so the site cannot take the focus from the user's typing. */
 export function showFrame(show: boolean): void {
   layer?.classList.toggle('shown', show);
   const frame = layer?.querySelector('iframe');
@@ -93,7 +94,7 @@ export async function ask(doubt: Doubt, onProgress: (progress: Progress) => void
   await prepare();
   await request('ask', doubt);
   setTimeout(() => {
-    if (!ready && listeners.has(doubt.id)) onProgress({ kind: 'problem', id: doubt.id, text: 'ChatGPT is not loading. Check your connection.' });
+    if (!ready && listeners.has(doubt.id)) onProgress({ kind: 'problem', id: doubt.id, text: `${site.name} is not loading. Check your connection.` });
   }, 25_000);
 }
 
@@ -120,10 +121,10 @@ export async function readAgain(questions: Question[], wanted: string[], onProgr
     const el = mount('frame');
     oldLayer = el;
     el.toggleAttribute('inert', true);
-    addFrame(el, OLD_FRAME_NAME, `/c/${link}`);
+    addFrame(el, OLD_FRAME_NAME, site.chatPath + link);
     for (let waited = 0; !oldReady; waited += 100) {
       if (oldLayer !== el) return;
-      if (waited > 25_000) { closeOld(); return fail('ChatGPT is not loading. Check your connection.'); }
+      if (waited > 25_000) { closeOld(); return fail(`${site.name} is not loading. Check your connection.`); }
       await new Promise((resolve) => setTimeout(resolve, 100));
     }
     if (oldLayer === el) await request('read', { questions, wanted });

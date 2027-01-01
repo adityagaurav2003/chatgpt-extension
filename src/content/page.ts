@@ -1,10 +1,12 @@
-// The only file that finds things on the ChatGPT page. Selectors come from selectors.json.
-import bundled from '../../selectors.json';
+// The only file that finds things on the page of ChatGPT or Claude. What differs between them is in site.ts.
 import { type AnswerNode, plainText, readNodes, SKIP } from '../shared/answer';
 import { DOUBT_LABEL } from '../shared/config';
-import type { Message, Question, Selectors } from '../shared/types';
+import type { Message, Question } from '../shared/types';
+import { site } from './site';
 
-const selectors: Selectors = bundled;
+const { selectors } = site;
+/** Everything inside an answer that is not its text. */
+const NOT_TEXT = [SKIP, ...selectors.notText].join(',');
 
 export type PageSelection = {
   range: Range;
@@ -17,9 +19,16 @@ export type PageSelection = {
 
 const elementOf = (node: Node) => (node instanceof Element ? node : node.parentElement);
 const textOf = (el: HTMLElement) => el.innerText ?? el.textContent ?? '';
+/** The text of a message, without labels such as "Thinking" where the site marks the text itself. */
+function messageText(el: HTMLElement): string {
+  const list = selectors.answerText.join(',');
+  const parts = list ? [...el.querySelectorAll<HTMLElement>(list)].filter((part) =>
+    !part.parentElement?.closest(list) && !part.closest(selectors.notText.join(','))) : [];
+  return (parts.length ? parts.map(textOf).join('\n\n') : textOf(el)).trim();
+}
 const EDITABLE = 'textarea, input, [contenteditable="true"], [role="textbox"]';
 /** ChatGPT puts some code in a real editor inside the answer. That is not a box to type a message in. */
-const inAnswer = (box: Element) => box.closest([...selectors.codeBlock, ...selectors.assistantMessage].join(',')) !== null;
+const inAnswer = (box: Element) => box.closest([...selectors.codeBlock, ...selectors.assistantMessage, ...selectors.notText].join(',')) !== null;
 const holdsBox = (el: Element) => [...el.querySelectorAll(EDITABLE)].some((box) => !inAnswer(box));
 
 /** The answer around a node, or null if the node is not in an answer. */
@@ -37,7 +46,7 @@ function answerAround(node: Node): HTMLElement | null {
     return turn?.querySelector(assistant) ? turn : null;
   }
 
-  // The known names match nothing, so ChatGPT changed. Accept any text in the main area.
+  // The known names match nothing, so the site changed. Accept any text in the main area.
   const main = el.closest('main');
   if (!main || el === main || el.closest('nav, aside, header, footer')) return null;
   let block = el as HTMLElement;
@@ -47,7 +56,7 @@ function answerAround(node: Node): HTMLElement | null {
   return block;
 }
 
-/** The elements that hold answers, or the whole main area if ChatGPT changed. */
+/** The elements that hold answers, or the whole main area if the site changed. */
 export function answerBlocks(): Element[] {
   const known = messagesOf(selectors.assistantMessage);
   if (!known.length) return [...document.querySelectorAll('main')];
@@ -76,24 +85,25 @@ export function selectionFrom(original: Range, highlight = original.toString()):
   before.setStart(answer, 0);
   before.setEnd(range.startContainer, range.startOffset);
   const position = before.toString().length / Math.max(1, answer.textContent?.length ?? 1);
-  return { range, highlight, answer: textOf(answer).trim(), answerElement: answer, position };
+  return { range, highlight, answer: messageText(answer), answerElement: answer, position };
 }
 
 /** Every message loaded on the page, and which one holds the highlight. */
 export function readChat({ answer, answerElement }: PageSelection): { messages: Message[]; index: number } {
   const assistant = selectors.assistantMessage.join(',');
   const elements = [...document.querySelectorAll<HTMLElement>([assistant, ...selectors.userMessage].join(','))]
-    .filter((el) => el === answerElement || textOf(el).trim());
+    .filter((el) => el === answerElement || messageText(el));
   const index = elements.indexOf(answerElement);
   if (index === -1) return { messages: [{ role: 'assistant', text: answer }], index: 0 };
   const messages = elements.map((el): Message =>
-    ({ role: el.matches(assistant) ? 'assistant' : 'user', text: textOf(el).trim() }));
+    ({ role: el.matches(assistant) ? 'assistant' : 'user', text: messageText(el) }));
   return { messages, index };
 }
 
 /** The lasting ID of the chat in the address, or null for new and temporary chats. */
 export function chatIdOf(path: string): string | null {
-  return path.match(/\/c\/([0-9a-f]{8}-[0-9a-f-]{20,})/i)?.[1] ?? null;
+  const [, id = ''] = path.split(site.chatPath);
+  return id.match(/^[0-9a-f]{8}-[0-9a-f-]{20,}/i)?.[0] ?? null;
 }
 
 /** The rows of a chat in the list on the left. One selector each, so that an outdated one does no harm. */
@@ -104,7 +114,7 @@ export function chatOfRow(el: Element): string | null {
   const ids = selectors.chatRowId.join(',');
   const row = el.closest(ids) ?? el.closest(selectors.chatRowWhole.join(','))?.querySelector(ids);
   const id = row?.getAttribute('data-sidebar-archive-chatgpt-id') ?? row?.getAttribute('href') ?? '';
-  return chatIdOf(id.includes('/') ? id : `/c/${id}`);
+  return chatIdOf(id.includes('/') ? id : site.chatPath + id);
 }
 
 const DIALOG = '[role="dialog"], [role="alertdialog"]';
@@ -113,13 +123,9 @@ export const inPopup = (el: Element) => el.closest(`${DIALOG}, [role="menu"]`) !
 /** Whether this click confirms that a chat is deleted for good. */
 export function confirmsDelete(el: Element): boolean {
   if (el.closest(selectors.deleteConfirm.join(','))) return true;
-  const button = el.closest('button[type="submit"]');
+  const button = el.closest(site.deleteButton);
   return !!button?.closest(DIALOG) && /^delete( chat)?$/i.test(button.textContent?.trim() ?? '');
 }
-
-/** ChatGPT does not save a temporary chat or list it anywhere. */
-export const TEMPORARY = '/?temporary-chat=true';
-export const isTemporary = (search: string) => new URLSearchParams(search).get('temporary-chat') === 'true';
 
 const isVisible = (el: Element) => {
   const r = el.getBoundingClientRect();
@@ -139,7 +145,7 @@ export function findPromptBox(): HTMLElement | null {
   return (low.length ? low : all).sort((a, b) => area(b) - area(a))[0] ?? null;
 }
 
-/** A message of ChatGPT that lies over the page, such as the one shown before the first temporary chat. */
+/** A message of the site that lies over the page, such as the one shown before the first temporary chat. */
 export const hasNotice = () => firstVisible(selectors.notice) !== null;
 
 const firstVisible = (list: string[]) =>
@@ -188,7 +194,7 @@ export function findQuestion(prompt: string): HTMLElement | null {
 /** One question in the side chat and its answer. */
 export type Exchange = { key: string; text: string; nodes: AnswerNode[] };
 
-/** The questions on the page now. In a long chat ChatGPT keeps only the ones near the visible part. */
+/** The questions on the page now. In a long chat the site keeps only the ones near the visible part. */
 export function readExchanges(questions: Question[]): Exchange[] {
   const known = userMessages();
   const messages = known.length ? known : questionsByText(questions);
@@ -217,7 +223,7 @@ export function matchAnswers(questions: Question[], exchanges: Exchange[]): Map<
   return answers;
 }
 
-/** Scrolls the chat by whole screens, so that ChatGPT loads other messages. Returns false at the end. */
+/** Scrolls the chat by whole screens, so that the site loads other messages. Returns false at the end. */
 export function scrollChat(screens: number): boolean {
   for (let el = userMessages()[0]?.parentElement; el; el = el.parentElement) {
     if (el.scrollHeight <= el.clientHeight + 10 || !/auto|scroll/.test(getComputedStyle(el).overflowY)) continue;
@@ -250,7 +256,7 @@ function questionsByText(questions: Question[]): HTMLElement[] {
 
 /** ChatGPT draws long code bit by bit, but usually keeps all of it in an attribute. */
 function codeOf(el: Element): string | null {
-  if (!el.matches(selectors.codeBlock.join(','))) return null;
+  if (!selectors.codeBlock.some((s) => el.matches(s))) return null;
   const whole = el.getAttribute('data-chatgpt-copy-code') ?? el.getAttribute('data-markdown-copy-text');
   if (whole !== null) return whole;
   const lines = [...el.querySelectorAll('.cm-line')];
@@ -263,19 +269,19 @@ export function newestAnswer(): AnswerNode[] {
   const last = answers.at(-1);
   if (!last) return [];
   const turn = last.closest(selectors.turn.join(','));
-  return answers.filter((el) => el === last || (turn && turn.contains(el))).flatMap((el) => readNodes(el, codeOf));
+  return answers.filter((el) => el === last || (turn && turn.contains(el))).flatMap((el) => readNodes(el, codeOf, NOT_TEXT));
 }
 
-/** What ChatGPT has written after the given message so far, up to the message `until`. */
+/** What the site has written after the given message so far, up to the message `until`. */
 export function answerAfter(question: HTMLElement, until?: HTMLElement): AnswerNode[] {
   const following = (list: string[]) => messagesOf(list).filter((el) =>
     question.compareDocumentPosition(el) & Node.DOCUMENT_POSITION_FOLLOWING
     && (!until || (until.compareDocumentPosition(el) & Node.DOCUMENT_POSITION_PRECEDING && !el.contains(until))));
   const read = (els: Element[]) => {
     const nodes = els
-      .filter((el) => !el.matches(`${OUTSIDE}, ${SKIP}`) && !holdsBox(el))
+      .filter((el) => !el.matches(`${OUTSIDE}, ${NOT_TEXT}`) && !holdsBox(el))
       .filter((el) => !els.some((other) => other !== el && other.contains(el))) // nested ones would be read twice
-      .flatMap((el) => readNodes(el, codeOf));
+      .flatMap((el) => readNodes(el, codeOf, NOT_TEXT));
     const text = plainText(nodes).trim();
     return text && !FOLD_LABEL.test(text) ? nodes : null;
   };
@@ -298,6 +304,8 @@ export const describePage = () =>
   `${userMessages().length} questions, ${messagesOf(selectors.assistantMessage).length} answers, ${messagesOf(selectors.turn).length} turns`;
 
 export function isDark(): boolean {
+  const mode = document.documentElement.dataset.mode; // Claude says it here
+  if (mode === 'dark' || mode === 'light') return mode === 'dark';
   for (const el of [document.body, document.documentElement]) {
     const [r = 0, g = 0, b = 0, alpha = 1] = (getComputedStyle(el).backgroundColor.match(/[\d.]+/g) ?? []).map(Number);
     if (alpha > 0) return (r * 299 + g * 587 + b * 114) / 1000 < 128;

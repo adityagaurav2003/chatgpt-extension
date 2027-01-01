@@ -1,0 +1,17 @@
+{
+  "version": 1,
+  "promptBox": ["[data-testid=\"chat-input\"]", ".ProseMirror[contenteditable=\"true\"]"],
+  "sendButton": ["[data-testid=\"chat-input-send\"]", "button[aria-label^=\"Send\" i]"],
+  "stopButton": ["[data-testid=\"chat-input-stop\"]", "button[aria-label^=\"Stop\" i]", "[data-testid=\"assistant-message\"][data-is-streaming=\"true\"]"],
+  "turn": ["[data-testid=\"transcript-row\"]", "[role=\"article\"]"],
+  "chatRow": ["[data-row-key=\"chat:{id}\"]", "aside li:has(a[href$=\"/chat/{id}\"])", "aside a[href$=\"/chat/{id}\"]", "nav a[href$=\"/chat/{id}\"]"],
+  "chatRowId": ["aside a[href*=\"/chat/\"]", "nav a[href*=\"/chat/\"]"],
+  "chatRowWhole": ["[data-row-key^=\"chat:\"]", "aside li"],
+  "deleteConfirm": ["[data-testid=\"delete-modal-confirm\"]"],
+  "notice": ["[role=\"dialog\"]", "[role=\"alertdialog\"]"],
+  "codeBlock": [],
+  "assistantMessage": ["[data-testid=\"assistant-message\"]", "[data-cds=\"AssistantMessage\"]", ".font-claude-response"],
+  "userMessage": ["[data-testid=\"user-message\"]"],
+  "answerText": ["[data-cds=\"Prose\"]"],
+  "notText": ["[data-cds=\"TurnStatus\"]", "[data-testid=\"message-actions\"]", "[role=\"toolbar\"]", "#static-composer"]
+}

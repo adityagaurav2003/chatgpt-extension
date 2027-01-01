@@ -2,7 +2,8 @@ import { request } from '../../shared/messages';
 import type { Doubt } from '../../shared/types';
 import { plainText } from '../../shared/answer';
 import { withFocus } from './stayQuiet';
-import { answerAfter, chatIdOf, describePage, findPromptBox, findQuestion, findSendButton, hasNotice, isTemporary, isWriting, newestAnswer, readBox, userMessages } from '../page';
+import { answerAfter, chatIdOf, describePage, findPromptBox, findQuestion, findSendButton, hasNotice, isWriting, newestAnswer, readBox, userMessages } from '../page';
+import { site } from '../site';
 
 const CHUNK = 2000;
 const sleep = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
@@ -43,7 +44,7 @@ async function insert(prompt: string, attempt: number): Promise<string> {
     let way = 'paste';
     if (box.isContentEditable && attempt <= 2) {
       // Paste events, because inserted line breaks can look like Enter, and Enter sends.
-      // Small pieces, because ChatGPT may turn one large paste into an attachment.
+      // Small pieces, because the site may turn one large paste into an attachment.
       for (const [i, part] of split(prompt).entries()) {
         taken = paste(box, part) || taken;
         if (i > 0) continue;
@@ -100,10 +101,10 @@ async function deliver(doubt: Doubt): Promise<(() => Promise<void>) | undefined>
     const waited = Date.now() - started;
     const box = findPromptBox();
     if (!box || !isReady(box, waited)) {
-      if (waited > 20_000) await warn('ChatGPT needs your attention, for example to log in.');
+      if (waited > 20_000) await warn(`${site.name} needs your attention, for example to log in.`);
       continue;
     }
-    // Before someone's first temporary chat, ChatGPT explains what that is. Close it, as it covers the box.
+    // Before someone's first temporary chat, the site explains what that is. Close it, as it covers the box.
     if (!worked && escapes < 3 && hasNotice()) {
       escapes++;
       document.activeElement?.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', code: 'Escape', keyCode: 27, bubbles: true, cancelable: true }));
@@ -121,7 +122,7 @@ async function deliver(doubt: Doubt): Promise<(() => Promise<void>) | undefined>
         answered.add(doubt.id);
         return () => passAnswer(doubt.id, prompt, before);
       }
-      await problem(doubt.id, 'ChatGPT did not accept the message.');
+      await problem(doubt.id, `${site.name} did not accept the message.`);
       return undefined;
     }
     if (text) {
@@ -134,23 +135,23 @@ async function deliver(doubt: Doubt): Promise<(() => Promise<void>) | undefined>
       await sleep(250); // the page may still redraw and empty the box
     } else if (hasNotice()) {
       blocked = true;
-      await warn('ChatGPT is showing a message first. Click Show ChatGPT and close it. Your doubt will then be asked.');
+      await warn(`${site.name} is showing a message first. Click Show ${site.name} and close it. Your doubt will then be asked.`);
     } else if (blocked) {
       blocked = false; // the message was closed, so try again
       tries = 0;
     } else {
-      await problem(doubt.id, `Your doubt could not be typed into ChatGPT. (${detail})`);
+      await problem(doubt.id, `Your doubt could not be typed into ${site.name}. (${detail})`);
       return undefined;
     }
   }
   return undefined;
 }
 
-/** If ChatGPT made an ordinary chat after all, for example in accounts without temporary chats, at least hide it in the list here. */
+/** If the site made an ordinary chat after all, for example in accounts without temporary chats, at least hide it in the list here. */
 async function hideThisChat(): Promise<void> {
   for (let waited = 0; waited < 60_000; waited += 100) {
     const id = chatIdOf(location.pathname);
-    if (id && !isTemporary(location.search)) { await request('hideChat', { id }).catch(console.error); return; }
+    if (id && !site.isTemporary(location.search)) { await request('hideChat', { id }).catch(console.error); return; }
     await sleep(100);
   }
 }
@@ -161,7 +162,7 @@ const answered = new Set<string>(); // the questions this side chat knows
 function isReady(box: HTMLElement, waited: number): boolean {
   if (worked) return true;
   if (document.readyState === 'complete' && waited > 5000) return true;
-  return box.isContentEditable && (!location.pathname.includes('/c/') || userMessages().length > 0);
+  return box.isContentEditable && (!location.pathname.includes(site.chatPath) || userMessages().length > 0);
 }
 
 /** Sends the answer to the bubble while it is being written, and any late changes until the next doubt. */

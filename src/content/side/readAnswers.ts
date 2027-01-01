@@ -2,6 +2,7 @@ import { type AnswerNode, plainText } from '../../shared/answer';
 import { request } from '../../shared/messages';
 import type { Question } from '../../shared/types';
 import { type Exchange, isWriting, matchAnswers, readExchanges, scrollChat } from '../page';
+import { site } from '../site';
 
 const sleep = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
 
@@ -36,7 +37,7 @@ export async function readAnswers(questions: Question[], wanted: string[]): Prom
     const nodes = answers.get(id) ?? [];
     return request('progress', plainText(nodes).trim()
       ? { kind: 'answer', id, nodes, done: true }
-      : { kind: 'problem', id, text: 'This answer could not be found in ChatGPT any more.' });
+      : { kind: 'problem', id, text: `This answer could not be found in ${site.name} any more.` });
   }));
 }
 

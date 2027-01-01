@@ -1,7 +1,7 @@
 import { request } from '../../shared/messages';
 import { chatRows } from '../page';
 
-/** Hides the side chats in ChatGPT's list of chats. They stay in the account, because the answers are read from there. */
+/** Hides the side chats in the site's list of chats. They stay in the account, because the answers are read from there. */
 export function hideSideChats(): void {
   const sheet = new CSSStyleSheet();
   document.adoptedStyleSheets.push(sheet);

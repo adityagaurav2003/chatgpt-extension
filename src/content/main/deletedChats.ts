@@ -22,7 +22,7 @@ export function forgetDeletedChats(): void {
   }, true);
 }
 
-/** Waits for the chat to really go, as deleting can fail and then ChatGPT puts the chat back. */
+/** Waits for the chat to really go, as deleting can fail and then the site puts the chat back. */
 async function forgetOnceGone(id: string): Promise<void> {
   const listed = isListed(id), open = isOpen(id);
   if (!listed && !open) return;

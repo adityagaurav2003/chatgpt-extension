@@ -1,4 +1,4 @@
-// Our own shadow root, so ChatGPT's styles and redraws do not affect our UI.
+// Our own shadow root, so the site's styles and redraws do not affect our UI.
 import { isDark } from './page';
 
 const CSS_TEXT = `
@@ -14,10 +14,10 @@ const CSS_TEXT = `
   button { font: inherit; color: inherit; border: 0; padding: 0; cursor: pointer; }
   :focus-visible { outline: 2px solid var(--fg); outline-offset: 2px; }
 
-  .bubble { display: flex; align-items: center; gap: 8px; height: 38px; padding: 0 16px 0 11px; border-radius: 19px; font-weight: 600; color: #fff;
+  .bubble { display: grid; place-items: center; width: 38px; height: 38px; border-radius: 11px;
     background: linear-gradient(180deg, #5b52ea, #4338ca); box-shadow: inset 0 1px 0 #ffffff40, 0 0 0 1px #312e81, 0 4px 14px #4338ca73; animation: pop .16s cubic-bezier(.2, .9, .3, 1.2); transition: transform .15s; }
   .bubble:hover { transform: translateY(-2px); }
-  .bubble svg { width: 20px; height: 20px; }
+  .bubble svg { width: 26px; height: 26px; }
 
   .pin { z-index: 2147483646; animation: pop .16s ease-out; }
   .pin button { display: block; border-radius: 6px; background: none; transition: transform .15s; }
@@ -66,13 +66,13 @@ const CSS_TEXT = `
   .follow textarea { min-height: 32px; max-height: 96px; padding: 5px 0; }
   .follow .send { width: 32px; height: 32px; }
 
-  /* Invisible but really laid out, so ChatGPT works normally inside it. */
+  /* Invisible but really laid out, so the site works normally inside it. */
   .frame { right: 12px; bottom: 12px; display: flex; flex-direction: column; overflow: hidden; width: min(440px, calc(100vw - 24px)); height: min(640px, calc(100vh - 24px));
     background: var(--bg); border-radius: 22px; box-shadow: var(--float); }
   :host(.retired) .layer:not(.notice) { display: none; }
   .notice { right: 24px; bottom: 96px; display: flex; align-items: center; gap: 14px; padding: 8px 8px 8px 18px; border-radius: 24px; background: var(--bg); box-shadow: var(--float); }
   .notice button { height: 34px; padding: 0 16px; border-radius: 17px; background: var(--solid); color: var(--on); font-weight: 600; }
-  /* ChatGPT removes messages that are scrolled out of view, so while hidden it is very tall and nothing has to scroll.
+  /* The site removes messages that are scrolled out of view, so while hidden it is very tall and nothing has to scroll.
      It is scaled down to stay inside the window, because parts outside the window are not drawn. */
   .frame:not(.shown) { opacity: 0; pointer-events: none; z-index: -1; height: 6000px; transform: scale(.08); transform-origin: 100% 100%; }
   .frame .bar { cursor: default; }
@@ -102,7 +102,7 @@ root.append(style);
 
 let onKey: ((event: KeyboardEvent) => void) | null = null;
 
-/** Keeps typing in our UI away from ChatGPT's own shortcuts. Must run before the page's scripts. */
+/** Keeps typing in our UI away from the site's own shortcuts. Must run before the page's scripts. */
 export function guardKeyboard(): void {
   for (const type of ['keydown', 'keypress', 'keyup', 'paste', 'copy', 'cut', 'beforeinput', 'input']) {
     window.addEventListener(type, (event) => {

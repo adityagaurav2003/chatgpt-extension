@@ -27,7 +27,7 @@ async function readLinks(): Promise<Record<string, string>> {
 }
 export const getLink = (mainChatId: string) => inOrder(async () => (await readLinks())[mainChatId] ?? null);
 
-// Ordinary chats the extension started itself. They are hidden in ChatGPT's list of chats.
+// Ordinary chats the extension started itself. They are hidden in the site's list of chats.
 async function readHidden(): Promise<string[]> {
   const hidden = (await chrome.storage.local.get('hidden')).hidden as string[] | undefined;
   return hidden ?? Object.values(await readLinks()); // chats from before this list existed

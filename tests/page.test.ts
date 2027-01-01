@@ -1,6 +1,7 @@
 import { beforeEach, describe, expect, it } from 'vitest';
+import { site } from '../src/content/site';
 import { plainText } from '../src/shared/answer';
-import { answerAfter, chatIdOf, chatOfRow, chatRows, confirmsDelete, isTemporary, findPromptBox, findQuestion, matchAnswers, newestAnswer, readChat, readExchanges, readSelection } from '../src/content/page';
+import { answerAfter, chatIdOf, chatOfRow, chatRows, confirmsDelete, findPromptBox, findQuestion, matchAnswers, newestAnswer, readChat, readExchanges, readSelection } from '../src/content/page';
 
 const select = (start: string, end = start) => {
   const a = document.querySelector(start)!.firstChild!, z = document.querySelector(end)!.firstChild!;
@@ -191,10 +192,10 @@ describe("ChatGPT's page design of December 2026", () => {
 describe('temporary chats and deleted chats', () => {
   const id = '11111111-2222-3333-4444-555555555555';
   it('knows a temporary chat by its address', () => {
-    expect(isTemporary('?temporary-chat=true')).toBe(true);
-    expect(isTemporary('?a=1&temporary-chat=true')).toBe(true);
-    expect(isTemporary('')).toBe(false);
-    expect(isTemporary('?temporary-chat=false')).toBe(false);
+    expect(site.isTemporary('?temporary-chat=true')).toBe(true);
+    expect(site.isTemporary('?a=1&temporary-chat=true')).toBe(true);
+    expect(site.isTemporary('')).toBe(false);
+    expect(site.isTemporary('?temporary-chat=false')).toBe(false);
   });
   it('knows which chat a row in the list belongs to, in both designs', () => {
     document.body.innerHTML = `

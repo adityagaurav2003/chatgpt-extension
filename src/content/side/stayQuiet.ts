@@ -18,7 +18,7 @@ export function stayQuiet(): void {
   observer.observe(document.documentElement, { attributes: true, attributeFilter: ['inert'] });
 }
 
-/** ChatGPT's box accepts text only while it has the focus. Borrows the focus for a moment, then gives it back. */
+/** The site's box accepts text only while it has the focus. Borrows the focus for a moment, then gives it back. */
 export async function withFocus<T>(job: () => Promise<T>): Promise<T> {
   const outer = frame();
   if (!outer?.inert) return job(); // the side chat is being shown, so it may keep the focus

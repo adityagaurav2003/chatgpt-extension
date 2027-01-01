@@ -24,7 +24,8 @@ export function startAskButton(): void {
     const button = document.createElement('button');
     button.type = 'button';
     button.className = 'bubble';
-    button.innerHTML = `${ICONS.spark}Ask Side Window`;
+    button.innerHTML = ICONS.spark;
+    button.title = 'Ask Side Window';
     button.setAttribute('aria-label', 'Ask Side Window about the highlighted text');
     button.addEventListener('mousedown', (e) => e.preventDefault()); // keep the selection
     button.addEventListener('click', () => {

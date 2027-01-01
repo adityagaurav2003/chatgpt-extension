@@ -1,5 +1,6 @@
 import { DOUBT_LABEL } from '../../shared/config';
 import type { Message } from '../../shared/types';
+import { site } from '../site';
 
 export type PromptInput = {
   messages: Message[];
@@ -23,7 +24,7 @@ const squash = (s: string) => s.replace(/\s+/g, '');
 function fill(chat: string, highlight: string, doubt: string, before: string): string {
   return [
     `${DOUBT_LABEL} ${doubt}`,
-    `It is about this part of a ChatGPT answer I am reading:\n"${highlight}"`,
+    `It is about this part of a ${site.name} answer I am reading:\n"${highlight}"`,
     ...(before ? [`What I already asked you about this part, and your answers:\n\n${before}`] : []),
     ...(chat ? [`The chat, for background:\n\n${chat}`] : []),
     'Answer only my doubt from the first line, about the part I highlighted. Keep it short and simple.',
@@ -39,7 +40,7 @@ export function buildPrompt({ messages, index, highlight, doubt, position, earli
     messages.forEach(({ role }, i) => {
       const text = texts.get(i);
       if (text !== undefined) {
-        const who = role === 'user' ? 'Me' : i === index ? 'ChatGPT (the answer I am reading)' : 'ChatGPT';
+        const who = role === 'user' ? 'Me' : i === index ? `${site.name} (the answer I am reading)` : site.name;
         parts.push(`${who}: ${text}`);
       } else if (parts.at(-1) !== GAP) parts.push(GAP);
     });
@@ -73,7 +74,7 @@ export function buildPrompt({ messages, index, highlight, doubt, position, earli
 function tell(earlier: { question: string; answer: string }[], room: number): string {
   let text = '';
   for (const { question, answer } of [...earlier].reverse()) {
-    const next = `Me: ${question}\n\nChatGPT: ${answer}${text && '\n\n'}${text}`;
+    const next = `Me: ${question}\n\n${site.name}: ${answer}${text && '\n\n'}${text}`;
     if (next.length > room) return text || `${next.slice(0, room - GAP.length - 1)} ${GAP}`;
     text = next;
   }

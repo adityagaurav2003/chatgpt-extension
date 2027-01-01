@@ -3,6 +3,7 @@ import { drawNodes, plainText } from '../../shared/answer';
 import { FIRST_LIMITS, LATER_LIMITS } from '../../shared/config';
 import type { Doubt, Mark, Progress, Question } from '../../shared/types';
 import { type PageSelection, readChat } from '../page';
+import { site } from '../site';
 import { drawHighlight, ICONS, keepFocus, makeDraggable, mount, placeBeside, setKeyHandler } from '../ui';
 import { buildPrompt } from './context';
 import { addMark, allQuestions, removeMark, saveMark } from './marks';
@@ -117,7 +118,7 @@ function openBubble(mark: Mark, selected: PageSelection, title: string) {
       const open = document.createElement('button');
       open.type = 'button';
       open.className = 'link';
-      open.textContent = 'Show ChatGPT';
+      open.textContent = `Show ${site.name}`;
       open.addEventListener('click', () => showFrame(true));
       turn.replaceChildren(note, ...(canShowFrame() ? [open] : []));
     };

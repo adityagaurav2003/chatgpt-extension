@@ -1,5 +1,5 @@
 // Saved highlights: tinted text with a small pin beside it. Clicking one opens its doubt again.
-// ChatGPT's page is not edited: the tint is a CSS highlight, and the pins are in our own layer.
+// The site's page is not edited: the tint is a CSS highlight, and the pins are in our own layer.
 import { request } from '../../shared/messages';
 import type { Mark, Question } from '../../shared/types';
 import { answerBlocks, type PageSelection, selectionFrom } from '../page';

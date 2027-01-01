@@ -8,7 +8,7 @@ export type Message = { role: 'user' | 'assistant'; text: string };
  */
 export type Doubt = { id: string; first: string; later: string; follow?: { after: string; words: string } };
 
-/** One question about a mark, with its answer, because the temporary side chat is not kept by ChatGPT. */
+/** One question about a mark, with its answer, because the temporary side chat is not kept by the site. */
 export type Question = {
   id: string;
   text: string;
@@ -38,6 +38,10 @@ export type Selectors = {
   codeBlock: string[];
   assistantMessage: string[];
   userMessage: string[];
+  /** The written text inside an answer. Empty if the whole answer is text. */
+  answerText: string[];
+  /** Parts of the page that are never answer text or a prompt box, such as a "Thinking" label. */
+  notText: string[];
 };
 
 /** What the hidden side chat reports back about a doubt. */

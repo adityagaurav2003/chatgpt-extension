@@ -1,25 +1,25 @@
-Privacy policy for Side Window for ChatGPT
+Privacy policy for Side Window for ChatGPT and Claude
 
 Last updated: 2 January 2027
 
-Side Window for ChatGPT is a browser extension that lets you highlight text in a ChatGPT answer, ask a question about it, and read the reply in a small bubble on the same page. It is an independent project and is not made or endorsed by OpenAI.
+Side Window for ChatGPT and Claude is a browser extension that lets you highlight text in a ChatGPT or Claude answer, ask a question about it, and read the reply in a small bubble on the same page. It is an independent project and is not made or endorsed by OpenAI or Anthropic.
 
 What the extension reads
-The extension works only on chatgpt.com. When you ask a question, it reads the text you highlighted, the question you typed, and messages from the chat you have open. It then reads ChatGPT's reply so it can show it in the bubble.
+The extension works only on chatgpt.com and claude.ai. When you ask a question, it reads the text you highlighted, the question you typed, and messages from the chat you have open. It then reads the reply so it can show it in the bubble.
 
 Where that text goes
-Your question, the highlighted text and the chat messages are sent to ChatGPT, through the chatgpt.com page and your own ChatGPT account, in a separate Temporary Chat, which ChatGPT does not add to your chat list. The first question can include the whole chat, up to about 40,000 characters. Later questions normally include only nearby messages. OpenAI handles this text under its own privacy policy.
+Your question, the highlighted text and the chat messages are sent to the site you are on, ChatGPT or Claude, through its own page and your own account, in a separate Temporary Chat (ChatGPT) or incognito chat (Claude), which the site does not add to your chat list. Text from one site is never sent to the other. The first question can include the whole chat, up to about 40,000 characters. Later questions normally include only nearby messages. OpenAI (for ChatGPT) or Anthropic (for Claude) handles this text under its own privacy policy.
 
 The developer does not receive any of it. The extension has no server, no analytics, no advertising and no tracking.
 
 What is stored in your browser
-- The places you asked about: the ID of the chat, the text you highlighted, a few words around it, your questions and ChatGPT's replies to them, so the marks can be opened again. Each stays until you remove its mark or the extension. When you delete the chat on chatgpt.com in this browser, the extension tries to delete them too.
-- The IDs of question chats made by versions before 1.2, or made because your account has no Temporary Chats, so they can be hidden in your chat list and, for the older ones, their replies can be read.
+- The places you asked about: the ID of the chat, the text you highlighted, a few words around it, your questions and the replies to them, so the marks can be opened again. Each stays until you remove its mark or the extension. When you delete the chat on the site in this browser, the extension tries to delete them too.
+- The IDs of question chats made by versions before 1.2, or made because your account has no Temporary Chats or incognito chats, so they can be hidden in your chat list and, for the older ones, their replies can be read.
 - A question waiting to be sent, with its chat text. It is held in temporary browser memory and removed once it has been sent, or when you close the tab or the browser.
 All of this stays in your browser.
 
 What the extension does not do
-- It does not read your ChatGPT password, cookies or login tokens.
+- It does not read your ChatGPT or Claude password, cookies or login tokens.
 - It does not sell your data or share it with anyone else.
 - It does not use your data for anything except answering your questions.
 
