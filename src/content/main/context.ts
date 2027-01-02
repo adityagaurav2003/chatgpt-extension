@@ -1,8 +1,9 @@
 import { DOUBT_LABEL } from '../../shared/config';
+import { squash } from '../../shared/tools';
 import type { Message } from '../../shared/types';
 import { site } from '../site';
 
-export type PromptInput = {
+type PromptInput = {
   messages: Message[];
   /** Which message holds the highlight. */
   index: number;
@@ -13,13 +14,12 @@ export type PromptInput = {
   /** What was already asked about this highlight, oldest first. */
   earlier?: { question: string; answer: string }[];
 };
-export type Limits = { max: number; reach: number };
+type Limits = { max: number; reach: number };
 
 const GAP = '[...]';
 const SMALLEST_PIECE = 200;
 /** The part of the prompt that earlier questions may take. */
 const EARLIER_SHARE = 0.4;
-const squash = (s: string) => s.replace(/\s+/g, '');
 
 function fill(chat: string, highlight: string, doubt: string, before: string): string {
   return [

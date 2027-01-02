@@ -2,7 +2,7 @@ import type { Requests, TabEvent } from './types';
 
 type Name = keyof Requests;
 type Reply = { ok: true; result: unknown } | { ok: false; error: string };
-export type Handlers = {
+type Handlers = {
   [K in Name]: (args: Requests[K]['args'], sender: chrome.runtime.MessageSender) => Promise<Requests[K]['result']>;
 };
 

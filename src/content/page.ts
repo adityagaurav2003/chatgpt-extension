@@ -1,6 +1,7 @@
 // The only file that finds things on the page of ChatGPT or Claude. What differs between them is in site.ts.
 import { type AnswerNode, plainText, readNodes, SKIP } from '../shared/answer';
 import { DOUBT_LABEL } from '../shared/config';
+import { squash } from '../shared/tools';
 import type { ChatInfo, Message, Question } from '../shared/types';
 import { site } from './site';
 
@@ -169,7 +170,6 @@ export function readBox(box: HTMLElement): string {
 }
 
 const messagesOf = (list: string[]) => [...document.querySelectorAll<HTMLElement>(list.join(','))];
-const squash = (s: string) => s.replace(/\s+/g, '');
 /** The label ChatGPT puts under a long message that it has folded. */
 const FOLD_LABEL = /^show (more|less)$/i;
 const OUTSIDE = `${EDITABLE}, form, nav, aside, header, footer`;

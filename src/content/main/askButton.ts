@@ -1,3 +1,4 @@
+import { report } from '../../shared/tools';
 import { type PageSelection, readSelection } from '../page';
 import { ICONS, isOurs, mount, placeNear } from '../ui';
 import { type AskBox, openAskBox } from './askBox';
@@ -19,7 +20,7 @@ export function startAskButton(): void {
     if (!selected) return;
     current = selected;
     // Load the side chat already now, so it is ready by the time the doubt is typed.
-    prepare().catch((error) => console.error('[Side Window]', error));
+    prepare().catch(report);
     bubble = mount('');
     const button = document.createElement('button');
     button.type = 'button';

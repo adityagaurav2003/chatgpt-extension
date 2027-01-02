@@ -18,7 +18,7 @@ export function openAskBox(selected: PageSelection, onClose: () => void): AskBox
   // Focusing our input hides the browser's own selection, so draw it ourselves.
   drawHighlight(selected.range);
 
-  const move = () => { placeNear(layer, selected.range); };
+  const move = () => placeNear(layer, selected.range);
   const resized = new ResizeObserver(move); // the box grows while typing
   resized.observe(layer);
   let closed = false;

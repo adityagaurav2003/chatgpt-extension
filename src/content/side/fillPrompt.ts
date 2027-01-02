@@ -1,13 +1,12 @@
 import { request } from '../../shared/messages';
 import type { Doubt } from '../../shared/types';
+import { sleep, squash } from '../../shared/tools';
 import { plainText } from '../../shared/answer';
 import { withFocus } from './stayQuiet';
 import { answerAfter, chatIdOf, describePage, findPromptBox, findQuestion, findSendButton, hasNotice, isWriting, newestAnswer, readBox, userMessages } from '../page';
 import { site } from '../site';
 
 const CHUNK = 2000;
-const sleep = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
-const squash = (s: string) => s.replace(/\s+/g, '');
 
 /** Splits inside words, so that no space or line break is lost where two pieces meet. */
 export function split(text: string): string[] {

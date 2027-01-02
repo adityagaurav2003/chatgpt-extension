@@ -15,6 +15,9 @@
       if (message?.event) handler(message);
     });
   }
+  const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
+  const squash = (s) => s.replace(/\s+/g, "");
+  const report = (error) => console.error("[Side Window]", error);
   const TEXT_TAGS = /* @__PURE__ */ new Set([
     "p",
     "br",
@@ -118,7 +121,6 @@
     }
     return fragment;
   }
-  const version$1 = 7;
   const promptBox$1 = ["#prompt-textarea", '.ProseMirror[contenteditable="true"]'];
   const sendButton$1 = ['[data-testid="send-button"]', "#composer-submit-button", 'button[aria-label="Send" i]', 'button[aria-label="Send prompt" i]'];
   const stopButton$1 = ['[data-testid="stop-button"]', 'button[aria-label^="Stop" i]'];
@@ -134,7 +136,6 @@
   const answerText$1 = [];
   const notText$1 = [];
   const chatgptSelectors = {
-    version: version$1,
     promptBox: promptBox$1,
     sendButton: sendButton$1,
     stopButton: stopButton$1,
@@ -150,7 +151,6 @@
     answerText: answerText$1,
     notText: notText$1
   };
-  const version = 1;
   const promptBox = ['[data-testid="chat-input"]', '.ProseMirror[contenteditable="true"]'];
   const sendButton = ['[data-testid="chat-input-send"]', 'button[aria-label^="Send" i]'];
   const stopButton = ['[data-testid="chat-input-stop"]', 'button[aria-label^="Stop" i]', '[data-testid="assistant-message"][data-is-streaming="true"]'];
@@ -166,7 +166,6 @@
   const answerText = ['[data-cds="Prose"]'];
   const notText = ['[data-cds="TurnStatus"]', '[data-testid="message-actions"]', '[role="toolbar"]', "#static-composer"];
   const claudeSelectors = {
-    version,
     promptBox,
     sendButton,
     stopButton,
@@ -314,23 +313,22 @@
     return box instanceof HTMLTextAreaElement ? box.value : textOf(box);
   }
   const messagesOf = (list) => [...document.querySelectorAll(list.join(","))];
-  const squash$3 = (s) => s.replace(/\s+/g, "");
   const FOLD_LABEL = /^show (more|less)$/i;
   const OUTSIDE = `${EDITABLE}, form, nav, aside, header, footer`;
   const userMessages = () => messagesOf(selectors.userMessage);
   function findQuestion(prompt) {
-    const opening = squash$3(prompt.trim().split("\n")[0] ?? "").slice(0, 30);
+    const opening = squash(prompt.trim().split("\n")[0] ?? "").slice(0, 30);
     const known = userMessages().at(-1);
-    if (known && squash$3(known.textContent ?? "").includes(opening)) return known;
+    if (known && squash(known.textContent ?? "").includes(opening)) return known;
     let found = null;
     const walker = document.createTreeWalker(document.querySelector("main") ?? document.body, NodeFilter.SHOW_TEXT);
     while (walker.nextNode()) {
       const parent = walker.currentNode.parentElement;
-      if (parent && squash$3(walker.currentNode.textContent ?? "").startsWith(opening) && !parent.closest(OUTSIDE)) found = parent;
+      if (parent && squash(walker.currentNode.textContent ?? "").startsWith(opening) && !parent.closest(OUTSIDE)) found = parent;
     }
-    const ending = squash$3(prompt).slice(-20);
+    const ending = squash(prompt).slice(-20);
     for (let el = found; el && el.localName !== "main" && el !== document.body; el = el.parentElement) {
-      if (squash$3(el.textContent ?? "").includes(ending)) return el;
+      if (squash(el.textContent ?? "").includes(ending)) return el;
     }
     return found?.closest(selectors.turn.join(",")) ?? found;
   }
@@ -338,7 +336,7 @@
     const known = userMessages();
     const messages = known.length ? known : questionsByText(questions);
     return messages.map((el, i) => {
-      const text = squash$3(el.textContent ?? "");
+      const text = squash(el.textContent ?? "");
       const nodes = answerAfter(el, messages[i + 1]);
       return { key: el.closest("[data-turn-key]")?.getAttribute("data-turn-key") ?? text + plainText(nodes), text, nodes };
     });
@@ -347,7 +345,7 @@
     const answers = /* @__PURE__ */ new Map();
     let next = 0;
     for (const { id, text, quote } of questions) {
-      const words = squash$3(quote ? DOUBT_LABEL + text : text);
+      const words = squash(quote ? DOUBT_LABEL + text : text);
       const at = exchanges.findIndex((exchange, i) => {
         if (i < next || !exchange.text.includes(words.slice(0, 150))) return false;
         return quote ? exchange.text.includes(quote) : exchange.text.length - words.length < 40;
@@ -371,14 +369,14 @@
     const found = /* @__PURE__ */ new Set();
     const walker = document.createTreeWalker(document.querySelector("main") ?? document.body, NodeFilter.SHOW_TEXT);
     while (walker.nextNode()) {
-      const text = squash$3(walker.currentNode.textContent ?? "");
+      const text = squash(walker.currentNode.textContent ?? "");
       const parent = walker.currentNode.parentElement;
       if (!text || !parent || parent.closest(OUTSIDE)) continue;
-      if (questions.some((q) => !q.quote && text === squash$3(q.text))) found.add(parent);
-      const doubts = questions.filter((q) => q.quote && text.startsWith(squash$3(DOUBT_LABEL + (q.text.split("\n")[0] ?? "")).slice(0, 30)));
+      if (questions.some((q) => !q.quote && text === squash(q.text))) found.add(parent);
+      const doubts = questions.filter((q) => q.quote && text.startsWith(squash(DOUBT_LABEL + (q.text.split("\n")[0] ?? "")).slice(0, 30)));
       if (!doubts.length) continue;
       let el = parent;
-      const whole = (e) => doubts.some((q) => squash$3(e.textContent ?? "").includes(q.quote));
+      const whole = (e) => doubts.some((q) => squash(e.textContent ?? "").includes(q.quote));
       while (el && el.localName !== "main" && !whole(el)) el = el.parentElement;
       found.add(el && el.localName !== "main" ? el : parent);
     }
@@ -582,13 +580,12 @@
     const inView = rects.filter((r) => r.bottom > 0 && r.top < innerHeight);
     const last = inView.at(-1);
     layer2.style.visibility = last ? "visible" : "hidden";
-    if (!last) return false;
+    if (!last) return;
     const { offsetWidth: width, offsetHeight: height } = layer2;
     const left = Math.min(Math.max(8, last.right - width / 2), innerWidth - width - 8);
     const top = Math.min(last.bottom + 8, innerHeight - height - 8);
     layer2.style.left = `${left}px`;
     layer2.style.top = `${top}px`;
-    return true;
   }
   function keepFocus(input) {
     input.addEventListener("blur", () => queueMicrotask(() => {
@@ -630,7 +627,6 @@
   const GAP = "[...]";
   const SMALLEST_PIECE = 200;
   const EARLIER_SHARE = 0.4;
-  const squash$2 = (s) => s.replace(/\s+/g, "");
   function fill(chat, highlight, doubt, before) {
     return [
       `${DOUBT_LABEL} ${doubt}`,
@@ -693,7 +689,7 @@ ${site.name}: ${answer}${text && "\n\n"}${text}`;
   }
   function trimAnswer(answer, highlight, position, room) {
     const paragraphs = answer.split(/\n+/).filter((p) => p.trim());
-    const flat = squash$2(answer), quote = squash$2(highlight);
+    const flat = squash(answer), quote = squash(highlight);
     const guess = position * flat.length;
     let start = -1;
     for (let at = quote ? flat.indexOf(quote) : -1; at !== -1; at = flat.indexOf(quote, at + 1)) {
@@ -703,7 +699,7 @@ ${site.name}: ${answer}${text && "\n\n"}${text}`;
     if (start === -1) start = guess;
     let offset = 0;
     const ranked = paragraphs.map((text, index) => {
-      const from = offset, to = offset += squash$2(text).length;
+      const from = offset, to = offset += squash(text).length;
       return { index, distance: Math.max(0, from - end, start - to) };
     }).sort((a, b) => a.distance - b.distance);
     const kept = /* @__PURE__ */ new Set();
@@ -726,7 +722,6 @@ ${site.name}: ${answer}${text && "\n\n"}${text}`;
   }
   const AROUND = 40;
   const LONG_QUOTE = 60;
-  const squash$1 = (s) => s.replace(/\s+/g, "");
   function makeAnchor(range, answer) {
     const before = new Range();
     before.setStart(answer, 0);
@@ -735,12 +730,12 @@ ${site.name}: ${answer}${text && "\n\n"}${text}`;
     after.setStart(range.endContainer, range.endOffset);
     after.setEnd(answer, answer.childNodes.length);
     return {
-      quote: squash$1(range.toString()),
-      before: squash$1(before.toString()).slice(-AROUND),
-      after: squash$1(after.toString()).slice(0, AROUND)
+      quote: squash(range.toString()),
+      before: squash(before.toString()).slice(-AROUND),
+      after: squash(after.toString()).slice(0, AROUND)
     };
   }
-  const isAt = (range, anchor) => range.startContainer.isConnected && !range.collapsed && squash$1(range.toString()) === anchor.quote;
+  const isAt = (range, anchor) => range.startContainer.isConnected && !range.collapsed && squash(range.toString()) === anchor.quote;
   function findAnchor({ quote, before, after }, answers) {
     if (!quote) return null;
     let best = null;
@@ -771,7 +766,7 @@ ${site.name}: ${answer}${text && "\n\n"}${text}`;
     const walker = document.createTreeWalker(el, NodeFilter.SHOW_TEXT);
     while (walker.nextNode()) {
       const node = walker.currentNode;
-      const text = squash$1(node.data);
+      const text = squash(node.data);
       if (!text) continue;
       pieces.push({ node, start: flat.length });
       flat += text;
@@ -788,7 +783,6 @@ ${site.name}: ${answer}${text && "\n\n"}${text}`;
   let chatId = null;
   let items = [];
   let changed = true;
-  const report$1 = (error) => console.error("[Side Window]", error);
   function startMarks() {
     new MutationObserver(() => {
       changed = true;
@@ -833,9 +827,9 @@ ${site.name}: ${answer}${text && "\n\n"}${text}`;
       changed = true;
       refresh();
       if (marks.length) setTimeout(() => {
-        if (chatId === id) request("noteChat", { mainChatId: id, info: chatInfo() }).catch(report$1);
+        if (chatId === id) request("noteChat", { mainChatId: id, info: chatInfo() }).catch(report);
       }, 3e3);
-    }).catch(report$1);
+    }).catch(report);
   }
   function nameChat(id) {
     chatId = id;
@@ -852,13 +846,13 @@ ${site.name}: ${answer}${text && "\n\n"}${text}`;
   function saveMark(mark) {
     if (!items.some((item) => item.mark === mark)) return;
     refresh();
-    if (chatId) request("saveMark", { mainChatId: chatId, mark, info: chatInfo() }).catch(report$1);
+    if (chatId) request("saveMark", { mainChatId: chatId, mark, info: chatInfo() }).catch(report);
   }
   function removeMark(mark) {
     items.find((item) => item.mark === mark)?.pin?.remove();
     items = items.filter((item) => item.mark !== mark);
     drawMarks(items.flatMap((item) => item.range ?? []));
-    if (chatId) request("dropMark", { mainChatId: chatId, id: mark.id }).catch(report$1);
+    if (chatId) request("dropMark", { mainChatId: chatId, id: mark.id }).catch(report);
   }
   const allQuestions = () => items.flatMap((item) => item.mark.questions).sort((a, b) => a.at - b.at);
   function open({ mark, range }) {
@@ -949,7 +943,7 @@ ${site.name}: ${answer}${text && "\n\n"}${text}`;
     closeOld();
     mainChatId = id;
     showMarks(id);
-    setup = request("reset", {}).catch((error) => console.error("[Side Window]", error));
+    setup = request("reset", {}).catch(report);
   }
   async function prepare() {
     const chat = mainChatId;
@@ -1016,11 +1010,11 @@ ${site.name}: ${answer}${text && "\n\n"}${text}`;
           closeOld();
           return fail(`${site.name} is not loading. Check your connection.`);
         }
-        await new Promise((resolve) => setTimeout(resolve, 100));
+        await sleep(100);
       }
       if (oldLayer === el) await request("read", { questions, wanted });
     } catch (error) {
-      console.error("[Side Window]", error);
+      report(error);
       fail("The extension was updated. Reload this page and try again.");
     }
   }
@@ -1138,7 +1132,7 @@ ${site.name}: ${answer}${text && "\n\n"}${text}`;
         body.scrollTop = body.scrollHeight;
       });
       ask(makeDoubt(selected, mark, question), receiveFor(mark)).catch((error) => {
-        console.error("[Side Window]", error);
+        report(error);
         receive({ kind: "problem", id: question.id, text: "The extension was updated. Reload this page and ask again." });
       });
     };
@@ -1182,9 +1176,7 @@ ${site.name}: ${answer}${text && "\n\n"}${text}`;
     const input = layer2.querySelector("textarea");
     const button = layer2.querySelector("button");
     drawHighlight(selected.range);
-    const move = () => {
-      placeNear(layer2, selected.range);
-    };
+    const move = () => placeNear(layer2, selected.range);
     const resized = new ResizeObserver(move);
     resized.observe(layer2);
     let closed = false;
@@ -1235,7 +1227,7 @@ ${site.name}: ${answer}${text && "\n\n"}${text}`;
       const selected = readSelection();
       if (!selected) return;
       current = selected;
-      prepare().catch((error) => console.error("[Side Window]", error));
+      prepare().catch(report);
       bubble2 = mount("");
       const button = document.createElement("button");
       button.type = "button";
@@ -1277,7 +1269,6 @@ ${site.name}: ${answer}${text && "\n\n"}${text}`;
     window.addEventListener("scroll", move, { capture: true, passive: true });
     window.addEventListener("resize", move);
   }
-  const sleep$2 = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
   const isListed = (id) => chatRows(id).some((row) => document.querySelector(row) !== null);
   const isOpen = (id) => chatIdOf(location.pathname) === id;
   function forgetDeletedChats() {
@@ -1290,7 +1281,7 @@ ${site.name}: ${answer}${text && "\n\n"}${text}`;
     for (const type of ["pointerdown", "contextmenu", "keydown"]) window.addEventListener(type, notice2, true);
     window.addEventListener("click", (event) => {
       if (about && event.target instanceof Element && confirmsDelete(event.target)) {
-        forgetOnceGone(about).catch((error) => console.error("[Side Window]", error));
+        forgetOnceGone(about).catch(report);
       }
     }, true);
   }
@@ -1299,7 +1290,7 @@ ${site.name}: ${answer}${text && "\n\n"}${text}`;
     if (!listed && !open2) return;
     const isGone = () => !isListed(id) && !isOpen(id);
     for (let gone = 0, waited = 0; waited < 15e3; waited += 250) {
-      await sleep$2(250);
+      await sleep(250);
       gone = isGone() ? gone + 1 : 0;
       if (gone < 12) continue;
       await request("forgetChat", { mainChatId: id });
@@ -1310,7 +1301,7 @@ ${site.name}: ${answer}${text && "\n\n"}${text}`;
     const sheet = new CSSStyleSheet();
     document.adoptedStyleSheets.push(sheet);
     const hide = (ids) => sheet.replaceSync(ids.flatMap(chatRows).map((row) => `${row} { display: none !important; }`).join("\n"));
-    request("getHidden", {}).then(hide).catch((error) => console.error("[Side Window]", error));
+    request("getHidden", {}).then(hide).catch(report);
     chrome.storage.onChanged.addListener((changes, area) => {
       if (area === "local" && changes.hidden) hide(changes.hidden.newValue ?? []);
     });
@@ -1350,8 +1341,6 @@ ${site.name}: ${answer}${text && "\n\n"}${text}`;
     }
   }
   const CHUNK = 2e3;
-  const sleep$1 = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
-  const squash = (s) => s.replace(/\s+/g, "");
   function split(text) {
     const parts = [];
     let from = 0;
@@ -1373,7 +1362,7 @@ ${site.name}: ${answer}${text && "\n\n"}${text}`;
   async function insert(prompt, attempt) {
     return withFocus(async () => {
       findPromptBox()?.focus({ preventScroll: true });
-      await sleep$1(50);
+      await sleep(50);
       const box = findPromptBox();
       if (!box) return "no box";
       if (document.activeElement !== box) box.focus({ preventScroll: true });
@@ -1384,7 +1373,7 @@ ${site.name}: ${answer}${text && "\n\n"}${text}`;
         for (const [i, part] of split(prompt).entries()) {
           taken = paste(box, part) || taken;
           if (i > 0) continue;
-          await sleep$1(50);
+          await sleep(50);
           if (!squash(readBox(box))) break;
         }
       } else {
@@ -1392,7 +1381,7 @@ ${site.name}: ${answer}${text && "\n\n"}${text}`;
         const flat = box.isContentEditable ? prompt.replace(/\s*\n\s*/g, " ") : prompt;
         taken = document.execCommand("insertText", false, flat);
       }
-      await sleep$1(50);
+      await sleep(50);
       const size = box.getBoundingClientRect();
       return [
         `${box.localName}#${box.id}`,
@@ -1439,7 +1428,7 @@ ${site.name}: ${answer}${text && "\n\n"}${text}`;
       }
     };
     while (Date.now() - started < 10 * 6e4) {
-      await sleep$1(100);
+      await sleep(100);
       const waited = Date.now() - started;
       const box = findPromptBox();
       if (!box || !isReady(box, waited)) {
@@ -1449,7 +1438,7 @@ ${site.name}: ${answer}${text && "\n\n"}${text}`;
       if (!worked && escapes < 3 && hasNotice()) {
         escapes++;
         document.activeElement?.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", code: "Escape", keyCode: 27, bubbles: true, cancelable: true }));
-        await sleep$1(700);
+        await sleep(700);
         continue;
       }
       const prompt = !worked ? doubt.first : doubt.follow && answered.has(doubt.follow.after) ? doubt.follow.words : doubt.later;
@@ -1473,7 +1462,7 @@ ${site.name}: ${answer}${text && "\n\n"}${text}`;
         detail = await insert(prompt, tries);
         const shown = squash(readBox(findPromptBox() ?? box));
         if (shown.length >= squash(prompt).length * 0.9) ours = shown;
-        await sleep$1(250);
+        await sleep(250);
       } else if (hasNotice()) {
         blocked = true;
         await warn(`${site.name} is showing a message first. Click Show ${site.name} and close it. Your doubt will then be asked.`);
@@ -1494,7 +1483,7 @@ ${site.name}: ${answer}${text && "\n\n"}${text}`;
         await request("hideChat", { id }).catch(console.error);
         return;
       }
-      await sleep$1(100);
+      await sleep(100);
     }
   }
   let worked = false;
@@ -1512,7 +1501,7 @@ ${site.name}: ${answer}${text && "\n\n"}${text}`;
     let warned = false;
     let asked2 = false;
     while (Date.now() - started < 10 * 6e4) {
-      await sleep$1(120);
+      await sleep(120);
       const quiet = Date.now() - changed2;
       if (done && (again || quiet > 6e4)) return;
       const question = findQuestion(prompt);
@@ -1553,7 +1542,7 @@ ${site.name}: ${answer}${text && "\n\n"}${text}`;
     };
     const leftWithin = async (ms) => {
       for (let t = 0; t < ms; t += 100) {
-        await sleep$1(100);
+        await sleep(100);
         if (!waiting()) return true;
       }
       return false;
@@ -1561,7 +1550,7 @@ ${site.name}: ${answer}${text && "\n\n"}${text}`;
     let button = null;
     for (let i = 0; i < 20 && !button; i++) {
       button = findSendButton();
-      if (!button) await sleep$1(100);
+      if (!button) await sleep(100);
     }
     if (button && waiting()) {
       button.click();
@@ -1573,7 +1562,6 @@ ${site.name}: ${answer}${text && "\n\n"}${text}`;
     box.dispatchEvent(new KeyboardEvent("keydown", { key: "Enter", code: "Enter", keyCode: 13, bubbles: true, cancelable: true }));
     return leftWithin(3e3);
   }
-  const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
   const PATIENCE = 2e4;
   async function readAnswers(questions, wanted) {
     const started = Date.now();
@@ -1610,7 +1598,6 @@ ${site.name}: ${answer}${text && "\n\n"}${text}`;
       await sleep(250);
     }
   }
-  const report = (error) => console.error("[Side Window]", error);
   const inOurPage = window.parent === window.top && location.ancestorOrigins[0] === location.origin;
   if (window === window.top) {
     guardKeyboard();

@@ -3,6 +3,7 @@
 // It is shown only when the site needs the user, for example to log in.
 import { FRAME_NAME, OLD_FRAME_NAME } from '../../shared/config';
 import { onTabEvent, request } from '../../shared/messages';
+import { report, sleep } from '../../shared/tools';
 import type { Doubt, Progress, Question } from '../../shared/types';
 import { chatIdOf } from '../page';
 import { site } from '../site';
@@ -47,7 +48,7 @@ function enterChat(id: string | null): void {
   mainChatId = id;
   showMarks(id);
   // Drop doubts that were waiting for the side chat of the other chat.
-  setup = request('reset', {}).catch((error) => console.error('[Side Window]', error));
+  setup = request('reset', {}).catch(report);
 }
 
 /** Loads the hidden side chat. Called when text is highlighted, so it is ready sooner. */
@@ -125,11 +126,11 @@ export async function readAgain(questions: Question[], wanted: string[], onProgr
     for (let waited = 0; !oldReady; waited += 100) {
       if (oldLayer !== el) return;
       if (waited > 25_000) { closeOld(); return fail(`${site.name} is not loading. Check your connection.`); }
-      await new Promise((resolve) => setTimeout(resolve, 100));
+      await sleep(100);
     }
     if (oldLayer === el) await request('read', { questions, wanted });
   } catch (error) {
-    console.error('[Side Window]', error);
+    report(error);
     fail('The extension was updated. Reload this page and try again.');
   }
 }

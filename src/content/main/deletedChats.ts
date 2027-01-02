@@ -1,8 +1,8 @@
 import { request } from '../../shared/messages';
+import { report, sleep } from '../../shared/tools';
 import { chatIdOf, chatOfRow, chatRows, confirmsDelete, inPopup } from '../page';
 import { isOurs } from '../ui';
 
-const sleep = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
 const isListed = (id: string) => chatRows(id).some((row) => document.querySelector(row) !== null);
 const isOpen = (id: string) => chatIdOf(location.pathname) === id;
 
@@ -17,7 +17,7 @@ export function forgetDeletedChats(): void {
   for (const type of ['pointerdown', 'contextmenu', 'keydown']) window.addEventListener(type, notice, true);
   window.addEventListener('click', (event) => {
     if (about && event.target instanceof Element && confirmsDelete(event.target)) {
-      forgetOnceGone(about).catch((error) => console.error('[Side Window]', error));
+      forgetOnceGone(about).catch(report);
     }
   }, true);
 }

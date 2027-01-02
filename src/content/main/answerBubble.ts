@@ -1,6 +1,7 @@
 // The bubble with the question and its answer, drawn in our own style.
 import { drawNodes, plainText } from '../../shared/answer';
 import { FIRST_LIMITS, LATER_LIMITS } from '../../shared/config';
+import { report } from '../../shared/tools';
 import type { Doubt, Mark, Progress, Question } from '../../shared/types';
 import { type PageSelection, readChat } from '../page';
 import { site } from '../site';
@@ -137,7 +138,7 @@ function openBubble(mark: Mark, selected: PageSelection, title: string) {
     showTurn(question, !quote);
     if (!quote) requestAnimationFrame(() => { body.scrollTop = body.scrollHeight; });
     ask(makeDoubt(selected, mark, question), receiveFor(mark)).catch((error) => {
-      console.error('[Side Window]', error);
+      report(error);
       receive({ kind: 'problem', id: question.id, text: 'The extension was updated. Reload this page and ask again.' });
     });
   };

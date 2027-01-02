@@ -1,6 +1,7 @@
 // Saved highlights: tinted text with a small pin beside it. Clicking one opens its doubt again.
 // The site's page is not edited: the tint is a CSS highlight, and the pins are in our own layer.
 import { request } from '../../shared/messages';
+import { report } from '../../shared/tools';
 import type { Mark, Question } from '../../shared/types';
 import { answerBlocks, chatInfo, type PageSelection, selectionFrom } from '../page';
 import { drawMarks, ICONS, isOurs, mount } from '../ui';
@@ -12,7 +13,6 @@ type Item = { mark: Mark; range: Range | null; pin: HTMLElement | null };
 let chatId: string | null = null;
 let items: Item[] = [];
 let changed = true; // the page changed since we last looked for the highlights
-const report = (error: unknown) => console.error('[Side Window]', error);
 
 export function startMarks(): void {
   new MutationObserver(() => { changed = true; }).observe(document, { childList: true, subtree: true, characterData: true });

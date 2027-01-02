@@ -159,19 +159,18 @@ export function drawMarks(ranges: Range[]): void {
   else CSS.highlights?.delete('side-window-marks');
 }
 
-/** Puts a layer just below the end of the highlight, inside the window. Returns false if the highlight is out of view. */
-export function placeNear(layer: HTMLElement, range: Range): boolean {
+/** Puts a layer just below the end of the highlight, inside the window. Hides it while the highlight is out of view. */
+export function placeNear(layer: HTMLElement, range: Range): void {
   const rects = [...range.getClientRects()].filter((r) => r.width > 0 && r.height > 0);
   const inView = rects.filter((r) => r.bottom > 0 && r.top < innerHeight);
   const last = inView.at(-1);
   layer.style.visibility = last ? 'visible' : 'hidden';
-  if (!last) return false;
+  if (!last) return;
   const { offsetWidth: width, offsetHeight: height } = layer;
   const left = Math.min(Math.max(8, last.right - width / 2), innerWidth - width - 8);
   const top = Math.min(last.bottom + 8, innerHeight - height - 8);
   layer.style.left = `${left}px`;
   layer.style.top = `${top}px`;
-  return true;
 }
 
 /** Takes the focus back if the hidden side chat grabs it while the user is typing. */

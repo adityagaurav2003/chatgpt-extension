@@ -1,10 +1,9 @@
 import { type AnswerNode, plainText } from '../../shared/answer';
 import { request } from '../../shared/messages';
+import { sleep } from '../../shared/tools';
 import type { Question } from '../../shared/types';
 import { type Exchange, isWriting, matchAnswers, readExchanges, scrollChat } from '../page';
 import { site } from '../site';
-
-const sleep = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
 
 const PATIENCE = 20_000;
 

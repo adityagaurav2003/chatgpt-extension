@@ -1,9 +1,9 @@
 // The two sites the extension works on, and everything that differs between them.
-import chatgptSelectors from '../../selectors.chatgpt.json';
-import claudeSelectors from '../../selectors.claude.json';
+import chatgptSelectors from './selectors/chatgpt.json';
+import claudeSelectors from './selectors/claude.json';
 import type { Selectors } from '../shared/types';
 
-export type Site = {
+type Site = {
   name: string;
   selectors: Selectors;
   /** The address of a new chat that the site does not save or list anywhere. */

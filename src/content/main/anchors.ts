@@ -1,5 +1,7 @@
 // Remembers where a highlight was, in a way that survives reloads and redraws of the page.
-export type Anchor = {
+import { squash } from '../../shared/tools';
+
+type Anchor = {
   /** All three without spaces, because the page may space things differently next time. */
   quote: string;
   before: string;
@@ -8,7 +10,6 @@ export type Anchor = {
 
 const AROUND = 40;
 const LONG_QUOTE = 60;
-const squash = (s: string) => s.replace(/\s+/g, '');
 
 export function makeAnchor(range: Range, answer: Element): Anchor {
   const before = new Range();

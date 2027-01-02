@@ -27,7 +27,6 @@ export type ChatInfo = { title: string; url: string };
 export type SavedChat = { id: string; info: ChatInfo | null; firstQuestion: string; questions: number; lastAsked: number };
 
 export type Selectors = {
-  version: number;
   promptBox: string[];
   sendButton: string[];
   stopButton: string[];

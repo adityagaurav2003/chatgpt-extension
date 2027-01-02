@@ -1,5 +1,6 @@
 import { FRAME_NAME, OLD_FRAME_NAME } from '../shared/config';
 import { onTabEvent, request } from '../shared/messages';
+import { report } from '../shared/tools';
 import { startAskButton } from './main/askButton';
 import { forgetDeletedChats } from './main/deletedChats';
 import { hideSideChats } from './main/hideChats';
@@ -9,8 +10,6 @@ import { askWaiting } from './side/fillPrompt';
 import { readAnswers } from './side/readAnswers';
 import { stayQuiet } from './side/stayQuiet';
 import { guardKeyboard, watchForUpdate } from './ui';
-
-const report = (error: unknown) => console.error('[Side Window]', error);
 
 /** Our frame sits directly in a page of the same site. Any other page that uses its name gets nothing. */
 const inOurPage = window.parent === window.top && location.ancestorOrigins[0] === location.origin;
