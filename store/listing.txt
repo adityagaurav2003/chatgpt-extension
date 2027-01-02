@@ -19,6 +19,7 @@ Good to know:
 - Questions are sent automatically from your own ChatGPT or Claude account. They count towards your message limit and are asked in a Temporary Chat (ChatGPT) or an incognito chat (Claude), so they do not fill up your chat list.
 - Your first question also sends the text of the open chat, so the reply fits what you are reading.
 - You need to be logged in to ChatGPT or Claude.
+- This extension sends questions and reads replies automatically. ChatGPT's and Claude's terms restrict automated use, so use it at your own risk.
 
 This is an independent project. It is not made or endorsed by OpenAI or Anthropic.
 
