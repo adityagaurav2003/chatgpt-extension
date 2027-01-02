@@ -1,7 +1,7 @@
 // The only file that finds things on the page of ChatGPT or Claude. What differs between them is in site.ts.
 import { type AnswerNode, plainText, readNodes, SKIP } from '../shared/answer';
 import { DOUBT_LABEL } from '../shared/config';
-import type { Message, Question } from '../shared/types';
+import type { ChatInfo, Message, Question } from '../shared/types';
 import { site } from './site';
 
 const { selectors } = site;
@@ -104,6 +104,12 @@ export function readChat({ answer, answerElement }: PageSelection): { messages: 
 export function chatIdOf(path: string): string | null {
   const [, id = ''] = path.split(site.chatPath);
   return id.match(/^[0-9a-f]{8}-[0-9a-f-]{20,}/i)?.[0] ?? null;
+}
+
+/** The name and address of the open chat. The name is empty if the page does not say it yet. */
+export function chatInfo(): ChatInfo {
+  const title = document.title.replace(new RegExp(`\\s+[-–|]\\s+${site.name}$`), '').trim();
+  return { title: [site.name, 'New chat', 'Untitled'].includes(title) ? '' : title, url: location.origin + location.pathname };
 }
 
 /** The rows of a chat in the list on the left. One selector each, so that an outdated one does no harm. */

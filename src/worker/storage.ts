@@ -1,4 +1,4 @@
-import type { Doubt, Mark } from '../shared/types';
+import type { ChatInfo, Doubt, Mark, SavedChat } from '../shared/types';
 
 // Changes run one at a time, so two of them cannot overwrite each other.
 let last: Promise<unknown> = Promise.resolve();
@@ -36,20 +36,44 @@ export const getHidden = () => inOrder(readHidden);
 export const hideChat = (id: string) => inOrder(async () =>
   chrome.storage.local.set({ hidden: [...new Set([...(await readHidden()), id])] }));
 
-const marksKey = (mainChatId: string) => `marks:${mainChatId}`;
+const MARKS = 'marks:';
+const marksKey = (mainChatId: string) => MARKS + mainChatId;
+const infoKey = (mainChatId: string) => `chat:${mainChatId}`;
 async function readMarks(mainChatId: string): Promise<Mark[]> {
   const key = marksKey(mainChatId);
   return ((await chrome.storage.local.get(key))[key] as Mark[] | undefined) ?? [];
 }
 export const getMarks = (mainChatId: string) => inOrder(() => readMarks(mainChatId));
-export const saveMark = (mainChatId: string, mark: Mark) => inOrder(async () => {
+async function writeInfo(mainChatId: string, info: ChatInfo): Promise<void> {
+  const key = infoKey(mainChatId);
+  const known = (await chrome.storage.local.get(key))[key] as ChatInfo | undefined;
+  await chrome.storage.local.set({ [key]: { ...info, title: info.title || known?.title || '' } });
+}
+/** Remembers the name of a chat, if anything is saved about it. */
+export const noteChat = (mainChatId: string, info: ChatInfo) => inOrder(async () => {
+  if ((await readMarks(mainChatId)).length) await writeInfo(mainChatId, info);
+});
+/** Every chat that has marks here, the newest first. */
+export const listChats = () => inOrder(async (): Promise<SavedChat[]> => {
+  const all = await chrome.storage.local.get(null);
+  return Object.keys(all).filter((key) => key.startsWith(MARKS)).map((key) => {
+    const id = key.slice(MARKS.length);
+    const questions = (all[key] as Mark[]).flatMap((mark) => mark.questions).sort((a, b) => a.at - b.at);
+    return {
+      id, info: (all[infoKey(id)] as ChatInfo | undefined) ?? null,
+      firstQuestion: questions[0]?.text ?? '', questions: questions.length, lastAsked: questions.at(-1)?.at ?? 0,
+    };
+  }).sort((a, b) => b.lastAsked - a.lastAsked);
+});
+export const saveMark = (mainChatId: string, mark: Mark, info: ChatInfo) => inOrder(async () => {
   const others = (await readMarks(mainChatId)).filter((m) => m.id !== mark.id);
   await chrome.storage.local.set({ [marksKey(mainChatId)]: [...others, mark] });
+  await writeInfo(mainChatId, info);
 });
 export const dropMark = (mainChatId: string, id: string) => inOrder(async () => {
   const others = (await readMarks(mainChatId)).filter((m) => m.id !== id);
   if (others.length) await chrome.storage.local.set({ [marksKey(mainChatId)]: others });
-  else await chrome.storage.local.remove(marksKey(mainChatId));
+  else await chrome.storage.local.remove([marksKey(mainChatId), infoKey(mainChatId)]);
 });
 
 /** The main chat was deleted, so everything saved about it goes too. */
@@ -57,5 +81,5 @@ export const forgetChat = (mainChatId: string) => inOrder(async () => {
   const hidden = await readHidden();
   const { [mainChatId]: _gone, ...sideChats } = await readLinks();
   await chrome.storage.local.set({ sideChats, hidden }); // `hidden` may have been derived from the links
-  await chrome.storage.local.remove(marksKey(mainChatId));
+  await chrome.storage.local.remove([marksKey(mainChatId), infoKey(mainChatId)]);
 });

@@ -2,7 +2,7 @@
 // The site's page is not edited: the tint is a CSS highlight, and the pins are in our own layer.
 import { request } from '../../shared/messages';
 import type { Mark, Question } from '../../shared/types';
-import { answerBlocks, type PageSelection, selectionFrom } from '../page';
+import { answerBlocks, chatInfo, type PageSelection, selectionFrom } from '../page';
 import { drawMarks, ICONS, isOurs, mount } from '../ui';
 import { findAnchor, isAt, makeAnchor } from './anchors';
 import { openMark } from './answerBubble';
@@ -17,6 +17,14 @@ const report = (error: unknown) => console.error('[Side Window]', error);
 export function startMarks(): void {
   new MutationObserver(() => { changed = true; }).observe(document, { childList: true, subtree: true, characterData: true });
   setInterval(refresh, 700);
+  // The user deleted the saved answers of this chat in the list of saved answers.
+  chrome.storage.onChanged.addListener((changes, area) => {
+    const change = area === 'local' && chatId ? changes[`marks:${chatId}`] : undefined;
+    if (!change || change.newValue !== undefined || !items.length) return;
+    items.forEach((item) => item.pin?.remove());
+    items = [];
+    drawMarks([]);
+  });
   let waiting = false;
   const moveSoon = () => {
     if (waiting || !items.length) return;
@@ -49,6 +57,8 @@ export function showMarks(id: string | null): void {
     items.push(...marks.filter((mark) => !known.has(mark.id)).map((mark) => ({ mark, range: null, pin: null })));
     changed = true;
     refresh();
+    // The page shows the name of the chat a little later.
+    if (marks.length) setTimeout(() => { if (chatId === id) request('noteChat', { mainChatId: id, info: chatInfo() }).catch(report); }, 3000);
   }).catch(report);
 }
 
@@ -71,7 +81,7 @@ export function addMark({ range, answerElement }: PageSelection): Mark {
 export function saveMark(mark: Mark): void {
   if (!items.some((item) => item.mark === mark)) return; // removed, or of another chat
   refresh();
-  if (chatId) request('saveMark', { mainChatId: chatId, mark }).catch(report);
+  if (chatId) request('saveMark', { mainChatId: chatId, mark, info: chatInfo() }).catch(report);
 }
 
 export function removeMark(mark: Mark): void {

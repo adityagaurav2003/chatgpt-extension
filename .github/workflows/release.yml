@@ -1,0 +1,18 @@
+# Publishes side-window.zip as a release when a version tag such as v1.4.0 is pushed.
+name: Release
+on:
+  push:
+    tags: ['v*']
+permissions:
+  contents: write
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Check that the tag and the zip are the same version
+        run: test "v$(unzip -p side-window.zip manifest.json | jq -r .version)" = "$GITHUB_REF_NAME"
+      - name: Publish
+        run: gh release create "$GITHUB_REF_NAME" side-window.zip --title "Side Window ${GITHUB_REF_NAME#v}" --notes "Download side-window.zip, unzip it and load it as described in the README."
+        env:
+          GH_TOKEN: ${{ github.token }}

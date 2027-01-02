@@ -269,6 +269,10 @@
     const [, id = ""] = path.split(site.chatPath);
     return id.match(/^[0-9a-f]{8}-[0-9a-f-]{20,}/i)?.[0] ?? null;
   }
+  function chatInfo() {
+    const title = document.title.replace(new RegExp(`\\s+[-–|]\\s+${site.name}$`), "").trim();
+    return { title: [site.name, "New chat", "Untitled"].includes(title) ? "" : title, url: location.origin + location.pathname };
+  }
   const chatRows = (id) => /^[0-9a-f-]+$/i.test(id) ? selectors.chatRow.map((s) => s.replaceAll("{id}", id)) : [];
   function chatOfRow(el) {
     const ids = selectors.chatRowId.join(",");
@@ -790,6 +794,13 @@ ${site.name}: ${answer}${text && "\n\n"}${text}`;
       changed = true;
     }).observe(document, { childList: true, subtree: true, characterData: true });
     setInterval(refresh, 700);
+    chrome.storage.onChanged.addListener((changes, area) => {
+      const change = area === "local" && chatId ? changes[`marks:${chatId}`] : void 0;
+      if (!change || change.newValue !== void 0 || !items.length) return;
+      items.forEach((item) => item.pin?.remove());
+      items = [];
+      drawMarks([]);
+    });
     let waiting = false;
     const moveSoon = () => {
       if (waiting || !items.length) return;
@@ -821,6 +832,9 @@ ${site.name}: ${answer}${text && "\n\n"}${text}`;
       items.push(...marks.filter((mark) => !known.has(mark.id)).map((mark) => ({ mark, range: null, pin: null })));
       changed = true;
       refresh();
+      if (marks.length) setTimeout(() => {
+        if (chatId === id) request("noteChat", { mainChatId: id, info: chatInfo() }).catch(report$1);
+      }, 3e3);
     }).catch(report$1);
   }
   function nameChat(id) {
@@ -838,7 +852,7 @@ ${site.name}: ${answer}${text && "\n\n"}${text}`;
   function saveMark(mark) {
     if (!items.some((item) => item.mark === mark)) return;
     refresh();
-    if (chatId) request("saveMark", { mainChatId: chatId, mark }).catch(report$1);
+    if (chatId) request("saveMark", { mainChatId: chatId, mark, info: chatInfo() }).catch(report$1);
   }
   function removeMark(mark) {
     items.find((item) => item.mark === mark)?.pin?.remove();
@@ -1597,6 +1611,7 @@ ${site.name}: ${answer}${text && "\n\n"}${text}`;
     }
   }
   const report = (error) => console.error("[Side Window]", error);
+  const inOurPage = window.parent === window.top && location.ancestorOrigins[0] === location.origin;
   if (window === window.top) {
     guardKeyboard();
     startAskButton();
@@ -1605,14 +1620,14 @@ ${site.name}: ${answer}${text && "\n\n"}${text}`;
     startMarks();
     startSideChat();
     watchForUpdate();
-  } else if (window.name === FRAME_NAME) {
+  } else if (inOurPage && window.name === FRAME_NAME) {
     stayQuiet();
     onTabEvent((message) => {
       if (message.event === "doubt") askWaiting().catch(report);
     });
     request("sideReady", { old: false }).catch(report);
     askWaiting().catch(report);
-  } else if (window.name === OLD_FRAME_NAME) {
+  } else if (inOurPage && window.name === OLD_FRAME_NAME) {
     stayQuiet();
     onTabEvent((message) => {
       if (message.event === "read") readAnswers(message.questions, message.wanted).catch(report);

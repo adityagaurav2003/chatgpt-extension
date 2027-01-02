@@ -12,6 +12,9 @@ import { guardKeyboard, watchForUpdate } from './ui';
 
 const report = (error: unknown) => console.error('[Side Window]', error);
 
+/** Our frame sits directly in a page of the same site. Any other page that uses its name gets nothing. */
+const inOurPage = window.parent === window.top && location.ancestorOrigins[0] === location.origin;
+
 if (window === window.top) {
   guardKeyboard(); // first, before the page adds its own key listeners
   startAskButton();
@@ -20,14 +23,14 @@ if (window === window.top) {
   startMarks();
   startSideChat();
   watchForUpdate();
-} else if (window.name === FRAME_NAME) {
+} else if (inOurPage && window.name === FRAME_NAME) {
   stayQuiet();
   onTabEvent((message) => {
     if (message.event === 'doubt') askWaiting().catch(report);
   });
   request('sideReady', { old: false }).catch(report);
   askWaiting().catch(report);
-} else if (window.name === OLD_FRAME_NAME) {
+} else if (inOurPage && window.name === OLD_FRAME_NAME) {
   stayQuiet();
   onTabEvent((message) => {
     if (message.event === 'read') readAnswers(message.questions, message.wanted).catch(report);

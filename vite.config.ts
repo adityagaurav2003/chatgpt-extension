@@ -2,17 +2,18 @@ import { defineConfig } from 'vitest/config';
 
 // Content scripts cannot import other files, so each script is built alone into one file.
 export default defineConfig(({ mode }) => {
-  const isWorker = mode === 'worker';
+  const script = mode === 'worker' || mode === 'popup' ? mode : 'content';
+  const isFirst = script === 'content';
   return {
-    publicDir: isWorker ? false : 'public',
+    publicDir: isFirst ? 'public' : false,
     build: {
       outDir: 'dist',
-      emptyOutDir: !isWorker,
+      emptyOutDir: isFirst,
       target: 'chrome120',
       minify: false,
       rollupOptions: {
-        input: isWorker ? 'src/worker/index.ts' : 'src/content/index.ts',
-        output: { format: 'iife', entryFileNames: isWorker ? 'worker.js' : 'content.js' },
+        input: `src/${script}/index.ts`,
+        output: { format: 'iife', entryFileNames: `${script}.js` },
       },
     },
     test: { environment: 'jsdom', include: ['tests/**/*.test.ts'] },

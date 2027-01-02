@@ -43,7 +43,7 @@ Ask a follow-up in the same bubble if you need to.
 
 You need Chrome on a computer.
 
-1. **[Download side-window.zip](https://github.com/adityagaurav2003/chatgpt-extension/raw/main/side-window.zip)** and unzip it.
+1. **[Download side-window.zip](../../releases/latest/download/side-window.zip)** and unzip it.
 2. Open `chrome://extensions`.
 3. Turn on **Developer mode** (top right).
 4. Click **Load unpacked** and choose the unzipped folder.
@@ -60,6 +60,8 @@ Don't delete the unzipped folder. Chrome needs it.
   list on any device.
 - The answers are saved only in the browser where you asked. If you remove the
   extension, they are gone.
+- Deleted a chat on your phone? Click the Side Window icon in the browser's toolbar
+  and delete its saved answers there.
 - The chat you are reading is sent along with your doubt, so the answer fits.
 - The extension sends doubts and reads replies automatically. The terms of
   [OpenAI](https://openai.com/policies/terms-of-use/) and

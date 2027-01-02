@@ -38,31 +38,58 @@
   }
   const getHidden = () => inOrder(readHidden);
   const hideChat = (id) => inOrder(async () => chrome.storage.local.set({ hidden: [.../* @__PURE__ */ new Set([...await readHidden(), id])] }));
-  const marksKey = (mainChatId) => `marks:${mainChatId}`;
+  const MARKS = "marks:";
+  const marksKey = (mainChatId) => MARKS + mainChatId;
+  const infoKey = (mainChatId) => `chat:${mainChatId}`;
   async function readMarks(mainChatId) {
     const key = marksKey(mainChatId);
     return (await chrome.storage.local.get(key))[key] ?? [];
   }
   const getMarks = (mainChatId) => inOrder(() => readMarks(mainChatId));
-  const saveMark = (mainChatId, mark) => inOrder(async () => {
+  async function writeInfo(mainChatId, info) {
+    const key = infoKey(mainChatId);
+    const known = (await chrome.storage.local.get(key))[key];
+    await chrome.storage.local.set({ [key]: { ...info, title: info.title || known?.title || "" } });
+  }
+  const noteChat = (mainChatId, info) => inOrder(async () => {
+    if ((await readMarks(mainChatId)).length) await writeInfo(mainChatId, info);
+  });
+  const listChats = () => inOrder(async () => {
+    const all = await chrome.storage.local.get(null);
+    return Object.keys(all).filter((key) => key.startsWith(MARKS)).map((key) => {
+      const id = key.slice(MARKS.length);
+      const questions = all[key].flatMap((mark) => mark.questions).sort((a, b) => a.at - b.at);
+      return {
+        id,
+        info: all[infoKey(id)] ?? null,
+        firstQuestion: questions[0]?.text ?? "",
+        questions: questions.length,
+        lastAsked: questions.at(-1)?.at ?? 0
+      };
+    }).sort((a, b) => b.lastAsked - a.lastAsked);
+  });
+  const saveMark = (mainChatId, mark, info) => inOrder(async () => {
     const others = (await readMarks(mainChatId)).filter((m) => m.id !== mark.id);
     await chrome.storage.local.set({ [marksKey(mainChatId)]: [...others, mark] });
+    await writeInfo(mainChatId, info);
   });
   const dropMark = (mainChatId, id) => inOrder(async () => {
     const others = (await readMarks(mainChatId)).filter((m) => m.id !== id);
     if (others.length) await chrome.storage.local.set({ [marksKey(mainChatId)]: others });
-    else await chrome.storage.local.remove(marksKey(mainChatId));
+    else await chrome.storage.local.remove([marksKey(mainChatId), infoKey(mainChatId)]);
   });
   const forgetChat = (mainChatId) => inOrder(async () => {
     const hidden = await readHidden();
     const { [mainChatId]: _gone, ...sideChats } = await readLinks();
     await chrome.storage.local.set({ sideChats, hidden });
-    await chrome.storage.local.remove(marksKey(mainChatId));
+    await chrome.storage.local.remove([marksKey(mainChatId), infoKey(mainChatId)]);
   });
   const tabId = (sender) => {
     if (sender.tab?.id === void 0) throw new Error("Message did not come from a tab");
     return sender.tab.id;
   };
+  const isPrivate = (sender) => sender.tab?.incognito === true;
+  const isOurWindow = (sender) => sender.url?.startsWith(chrome.runtime.getURL("")) === true;
   const tell = (tab, event) => chrome.tabs.sendMessage(tab, event).catch(() => {
   });
   listen({
@@ -81,9 +108,17 @@
       return null;
     },
     getMarks: ({ mainChatId }) => getMarks(mainChatId),
-    async saveMark({ mainChatId, mark }) {
-      await saveMark(mainChatId, mark);
+    async saveMark({ mainChatId, mark, info }, sender) {
+      if (!isPrivate(sender)) await saveMark(mainChatId, mark, info);
       return null;
+    },
+    async noteChat({ mainChatId, info }, sender) {
+      if (!isPrivate(sender)) await noteChat(mainChatId, info);
+      return null;
+    },
+    async listChats(_args, sender) {
+      if (!isOurWindow(sender)) throw new Error("Not allowed");
+      return listChats();
     },
     async dropMark({ mainChatId, id }) {
       await dropMark(mainChatId, id);
@@ -102,8 +137,8 @@
       return null;
     },
     getHidden: () => getHidden(),
-    async hideChat({ id }) {
-      await hideChat(id);
+    async hideChat({ id }, sender) {
+      if (!isPrivate(sender)) await hideChat(id);
       return null;
     },
     nextDoubt: (_args, sender) => firstDoubt(tabId(sender)),

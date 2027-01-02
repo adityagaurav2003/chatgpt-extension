@@ -22,6 +22,10 @@ export type Question = {
 /** A highlight the user asked about, and how to find it again (see anchors.ts). */
 export type Mark = { id: string; quote: string; before: string; after: string; questions: Question[] };
 
+/** What the user sees about a chat in the list of saved answers. Empty title: not known yet. */
+export type ChatInfo = { title: string; url: string };
+export type SavedChat = { id: string; info: ChatInfo | null; firstQuestion: string; questions: number; lastAsked: number };
+
 export type Selectors = {
   version: number;
   promptBox: string[];
@@ -57,10 +61,13 @@ export type Requests = {
   getLink: { args: { mainChatId: string }; result: string | null };
   forgetChat: { args: { mainChatId: string }; result: null };
   getMarks: { args: { mainChatId: string }; result: Mark[] };
-  saveMark: { args: { mainChatId: string; mark: Mark }; result: null };
+  saveMark: { args: { mainChatId: string; mark: Mark; info: ChatInfo }; result: null };
+  noteChat: { args: { mainChatId: string; info: ChatInfo }; result: null };
   getHidden: { args: object; result: string[] };
   dropMark: { args: { mainChatId: string; id: string }; result: null };
   read: { args: { questions: Question[]; wanted: string[] }; result: null };
+  // from the list of saved answers (forgetChat too)
+  listChats: { args: object; result: SavedChat[] };
   // from the side page
   sideReady: { args: { old: boolean }; result: null };
   nextDoubt: { args: object; result: Doubt | null };

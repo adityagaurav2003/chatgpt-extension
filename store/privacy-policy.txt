@@ -13,10 +13,10 @@ Your question, the highlighted text and the chat messages are sent to the site y
 The developer does not receive any of it. The extension has no server, no analytics, no advertising and no tracking.
 
 What is stored in your browser
-- The places you asked about: the ID of the chat, the text you highlighted, a few words around it, your questions and the replies to them, so the marks can be opened again. Each stays until you remove its mark or the extension. When you delete the chat on the site in this browser, the extension tries to delete them too.
+- The places you asked about: the ID, name and address of the chat, the text you highlighted, a few words around it, your questions and the replies to them, so the marks can be opened again. Each stays until you remove its mark or the extension. When you delete the chat on the site in this browser, the extension tries to delete them too.
 - The IDs of question chats made by versions before 1.2, or made because your account has no Temporary Chats or incognito chats, so they can be hidden in your chat list and, for the older ones, their replies can be read.
 - A question waiting to be sent, with its chat text. It is held in temporary browser memory and removed once it has been sent, or when you close the tab or the browser.
-All of this stays in your browser.
+All of this stays in your browser. In a private (Incognito) window, answers are not saved.
 
 What the extension does not do
 - It does not read your ChatGPT or Claude password, cookies or login tokens.
@@ -24,7 +24,7 @@ What the extension does not do
 - It does not use your data for anything except answering your questions.
 
 How to delete your data
-Open a mark and click the bin to delete that mark. Remove the extension to delete everything it stored. Question chats made by versions before 1.2 stay in your ChatGPT account, where you can delete them.
+Open a mark and click the bin to delete that mark. Click the extension's icon in the toolbar to delete everything saved about a chat, or about all chats. Remove the extension to delete everything it stored. Question chats made by versions before 1.2 stay in your ChatGPT account, where you can delete them.
 
 Limited Use
 The use of information received by this extension follows the Chrome Web Store User Data Policy, including the Limited Use requirements.

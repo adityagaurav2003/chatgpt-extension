@@ -10,6 +10,7 @@ Highlight the text you do not understand, click the Side Window logo, and type y
 - Short, simple replies
 - Follow-up questions in the same bubble
 - A mark stays beside the text, so you can open the answer again later
+- A list of saved answers, where you can delete them
 - Understands the chat you are reading
 - Light and dark mode
 - No extra account and no API key
